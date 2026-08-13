@@ -37,6 +37,7 @@ final class NativeMihomoBackend: MihomoCoreBackend, @unchecked Sendable {
         handle: UInt64,
         tunnelFileDescriptor: Int32,
         stack: ProxyStack,
+        dataPath: MihomoCoreDataPath,
         mtu: UInt32
     ) throws {
         var errorBuffer = makeErrorBuffer()
@@ -45,6 +46,7 @@ final class NativeMihomoBackend: MihomoCoreBackend, @unchecked Sendable {
                 handle,
                 tunnelFileDescriptor,
                 nativeStack(stack),
+                nativeDataPath(dataPath),
                 mtu,
                 errorPointer.baseAddress,
                 Int32(errorPointer.count)
@@ -89,11 +91,118 @@ final class NativeMihomoBackend: MihomoCoreBackend, @unchecked Sendable {
         try check(result, errorBuffer: errorBuffer)
     }
 
+    func copyJSON(
+        handle: UInt64,
+        section: MihomoCoreJSONSection,
+        offset: Int32,
+        limit: Int32
+    ) throws -> Data {
+        var requiredLength: Int32 = 0
+        var errorBuffer = makeErrorBuffer()
+        let sizeResult = errorBuffer.withUnsafeMutableBufferPointer { errorPointer in
+            mh_core_copy_json(
+                handle,
+                nativeJSONSection(section),
+                offset,
+                limit,
+                nil,
+                0,
+                &requiredLength,
+                errorPointer.baseAddress,
+                Int32(errorPointer.count)
+            )
+        }
+        guard sizeResult == MHCoreResultBufferTooSmall, requiredLength > 0 else {
+            try check(sizeResult, errorBuffer: errorBuffer)
+            throw NativeMihomoError(
+                resultCode: sizeResult.rawValue,
+                message: "Core 没有返回有效 JSON 长度。"
+            )
+        }
+
+        var bytes = [UInt8](repeating: 0, count: Int(requiredLength))
+        var actualLength: Int32 = 0
+        errorBuffer = makeErrorBuffer()
+        let copyResult = bytes.withUnsafeMutableBufferPointer { bytePointer in
+            errorBuffer.withUnsafeMutableBufferPointer { errorPointer in
+                mh_core_copy_json(
+                    handle,
+                    nativeJSONSection(section),
+                    offset,
+                    limit,
+                    bytePointer.baseAddress,
+                    Int32(bytePointer.count),
+                    &actualLength,
+                    errorPointer.baseAddress,
+                    Int32(errorPointer.count)
+                )
+            }
+        }
+        try check(copyResult, errorBuffer: errorBuffer)
+        guard actualLength >= 0, actualLength <= bytes.count else {
+            throw NativeMihomoError(
+                resultCode: copyResult.rawValue,
+                message: "Core 返回的 JSON 长度越界。"
+            )
+        }
+        return Data(bytes.prefix(Int(actualLength)))
+    }
+
+    func selectProxy(handle: UInt64, groupName: String, proxyName: String) throws {
+        var errorBuffer = makeErrorBuffer()
+        let result = errorBuffer.withUnsafeMutableBufferPointer { errorPointer in
+            groupName.withCString { groupPointer in
+                proxyName.withCString { proxyPointer in
+                    mh_core_select_proxy(
+                        handle,
+                        groupPointer,
+                        proxyPointer,
+                        errorPointer.baseAddress,
+                        Int32(errorPointer.count)
+                    )
+                }
+            }
+        }
+        try check(result, errorBuffer: errorBuffer)
+    }
+
+    func closeConnection(handle: UInt64, connectionID: String) throws {
+        var errorBuffer = makeErrorBuffer()
+        let result = errorBuffer.withUnsafeMutableBufferPointer { errorPointer in
+            connectionID.withCString { connectionPointer in
+                mh_core_close_connection(
+                    handle,
+                    connectionPointer,
+                    errorPointer.baseAddress,
+                    Int32(errorPointer.count)
+                )
+            }
+        }
+        try check(result, errorBuffer: errorBuffer)
+    }
+
     private func nativeStack(_ stack: ProxyStack) -> MHCoreStack {
         switch stack {
         case .system: MHCoreStackSystem
         case .mixed: MHCoreStackMixed
         case .gvisor: MHCoreStackGVisor
+        }
+    }
+
+    private func nativeDataPath(_ dataPath: MihomoCoreDataPath) -> MHCoreDataPath {
+        switch dataPath {
+        case .directUTUN: MHCoreDataPathDirectUTUN
+        case .packetFlow: MHCoreDataPathPacketFlow
+        }
+    }
+
+    private func nativeJSONSection(_ section: MihomoCoreJSONSection) -> MHCoreJSONSection {
+        switch section {
+        case .metrics: MHCoreJSONSectionMetrics
+        case .proxies: MHCoreJSONSectionProxies
+        case .connections: MHCoreJSONSectionConnections
+        case .rules: MHCoreJSONSectionRules
+        case .logs: MHCoreJSONSectionLogs
         }
     }
 

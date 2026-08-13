@@ -46,6 +46,7 @@ func mh_core_start(
 	handle C.uint64_t,
 	tunnelFileDescriptor C.int32_t,
 	stack C.int32_t,
+	dataPath C.int32_t,
 	mtu C.uint32_t,
 	errorBuffer *C.char,
 	errorCapacity C.int32_t,
@@ -55,6 +56,7 @@ func mh_core_start(
 			uint64(handle),
 			int(tunnelFileDescriptor),
 			mobilecore.Stack(stack),
+			mobilecore.DataPath(dataPath),
 			uint32(mtu),
 		)
 	})
@@ -143,6 +145,40 @@ func mh_core_copy_snapshot(
 			return fmt.Errorf("%w：快照缓冲区参数无效", mobilecore.ErrInvalidArgument)
 		}
 		data, err := mobilecore.DefaultManager.Snapshot(uint64(handle))
+		if err != nil {
+			return err
+		}
+		*outLength = C.int32_t(len(data))
+		if int(capacity) < len(data) || buffer == nil {
+			return bufferTooSmallError{required: len(data)}
+		}
+		copy(unsafe.Slice((*byte)(unsafe.Pointer(buffer)), int(capacity)), data)
+		return nil
+	})
+}
+
+//export mh_core_copy_json
+func mh_core_copy_json(
+	handle C.uint64_t,
+	section C.int32_t,
+	offset C.int32_t,
+	limit C.int32_t,
+	buffer *C.uint8_t,
+	capacity C.int32_t,
+	outLength *C.int32_t,
+	errorBuffer *C.char,
+	errorCapacity C.int32_t,
+) C.int32_t {
+	return bridgeCall(errorBuffer, errorCapacity, func() error {
+		if outLength == nil || capacity < 0 {
+			return fmt.Errorf("%w：JSON 缓冲区参数无效", mobilecore.ErrInvalidArgument)
+		}
+		data, err := mobilecore.DefaultManager.CopyJSON(
+			uint64(handle),
+			mobilecore.JSONSection(section),
+			int(offset),
+			int(limit),
+		)
 		if err != nil {
 			return err
 		}

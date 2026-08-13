@@ -1,7 +1,9 @@
 import AppCore
 import Foundation
+import MihomoKit
 import NetworkExtension
 import Observation
+import TunnelCore
 
 @MainActor
 @Observable
@@ -30,6 +32,17 @@ final class TunnelController {
 
     private(set) var status = Status.loading
     private(set) var lastError: String?
+    private(set) var metrics: MihomoMetrics?
+    private(set) var proxyGroups: [MihomoProxyGroup] = []
+    private(set) var connections = MihomoConnectionsSnapshot(
+        uploadTotal: 0,
+        downloadTotal: 0,
+        total: 0,
+        truncated: false,
+        connections: []
+    )
+    private(set) var rules = MihomoRulesPage(total: 0, offset: 0, rules: [])
+    private(set) var logs = MihomoLogsPage(total: 0, offset: 0, logs: [])
     private var manager: NETunnelProviderManager?
     private var statusObserver: NSObjectProtocol?
 
@@ -97,6 +110,79 @@ final class TunnelController {
         }
     }
 
+    func refreshMetrics() async {
+        await performControlRequest {
+            metrics = try await decodeResponse(
+                TunnelMessageRequest(command: .metrics),
+                as: MihomoMetrics.self
+            )
+        }
+    }
+
+    func refreshProxyGroups() async {
+        await performControlRequest {
+            proxyGroups = try await decodeResponse(
+                TunnelMessageRequest(command: .proxies),
+                as: MihomoProxyGroupsSnapshot.self
+            ).groups
+        }
+    }
+
+    func refreshConnections() async {
+        await performControlRequest {
+            connections = try await decodeResponse(
+                TunnelMessageRequest(command: .connections, limit: 200),
+                as: MihomoConnectionsSnapshot.self
+            )
+        }
+    }
+
+    func refreshRules(offset: Int32 = 0) async {
+        await performControlRequest {
+            rules = try await decodeResponse(
+                TunnelMessageRequest(command: .rules, offset: offset, limit: 200),
+                as: MihomoRulesPage.self
+            )
+        }
+    }
+
+    func refreshLogs(offset: Int32 = 0) async {
+        await performControlRequest {
+            logs = try await decodeResponse(
+                TunnelMessageRequest(command: .logs, offset: offset, limit: 200),
+                as: MihomoLogsPage.self
+            )
+        }
+    }
+
+    func selectProxy(groupName: String, proxyName: String) async {
+        await performControlRequest {
+            _ = try await send(
+                TunnelMessageRequest(
+                    command: .selectProxy,
+                    groupName: groupName,
+                    proxyName: proxyName
+                )
+            )
+            proxyGroups = try await decodeResponse(
+                TunnelMessageRequest(command: .proxies),
+                as: MihomoProxyGroupsSnapshot.self
+            ).groups
+        }
+    }
+
+    func closeConnection(id: String) async {
+        await performControlRequest {
+            _ = try await send(
+                TunnelMessageRequest(command: .closeConnection, connectionID: id)
+            )
+            connections = try await decodeResponse(
+                TunnelMessageRequest(command: .connections, limit: 200),
+                as: MihomoConnectionsSnapshot.self
+            )
+        }
+    }
+
     private func isManagedTunnel(_ candidate: NETunnelProviderManager) -> Bool {
         guard
             let expectedIdentifier = Bundle.main.object(
@@ -153,15 +239,93 @@ final class TunnelController {
         }
         return value
     }
+
+    private func performControlRequest(_ operation: () async throws -> Void) async {
+        guard status == .connected else {
+            return
+        }
+        do {
+            try await operation()
+            lastError = nil
+        } catch {
+            lastError = error.localizedDescription
+        }
+    }
+
+    private func decodeResponse<Value: Decodable>(
+        _ request: TunnelMessageRequest,
+        as type: Value.Type
+    ) async throws -> Value {
+        let data = try await send(request)
+        if let remoteError = try? JSONDecoder().decode(TunnelMessageErrorResponse.self, from: data) {
+            throw ProductConfigurationError.providerMessage(remoteError.error)
+        }
+        return try JSONDecoder().decode(type, from: data)
+    }
+
+    private func send(_ request: TunnelMessageRequest) async throws -> Data {
+        guard let session = manager?.connection as? NETunnelProviderSession else {
+            throw ProductConfigurationError.providerSessionUnavailable
+        }
+        let message = try JSONEncoder().encode(request)
+        return try await withCheckedThrowingContinuation { continuation in
+            let continuation = ProviderMessageContinuation(continuation)
+            do {
+                try session.sendProviderMessage(message) { response in
+                    if let response {
+                        continuation.resume(returning: response)
+                    } else {
+                        continuation.resume(
+                            throwing: ProductConfigurationError.emptyProviderResponse
+                        )
+                    }
+                }
+            } catch {
+                continuation.resume(throwing: error)
+            }
+        }
+    }
 }
 
 private enum ProductConfigurationError: LocalizedError {
     case missingInfoValue(String)
+    case emptyProviderResponse
+    case providerMessage(String)
+    case providerSessionUnavailable
 
     var errorDescription: String? {
         switch self {
         case let .missingInfoValue(key):
             "Info.plist 缺少有效配置：\(key)"
+        case .emptyProviderResponse:
+            "Packet Tunnel 没有返回控制消息。"
+        case let .providerMessage(message):
+            message
+        case .providerSessionUnavailable:
+            "当前 VPN 连接不是 Packet Tunnel 会话。"
+        }
+    }
+}
+
+private final class ProviderMessageContinuation: @unchecked Sendable {
+    private let lock = NSLock()
+    private var continuation: CheckedContinuation<Data, Error>?
+
+    init(_ continuation: CheckedContinuation<Data, Error>) {
+        self.continuation = continuation
+    }
+
+    func resume(returning data: Data) {
+        lock.withLock {
+            continuation?.resume(returning: data)
+            continuation = nil
+        }
+    }
+
+    func resume(throwing error: Error) {
+        lock.withLock {
+            continuation?.resume(throwing: error)
+            continuation = nil
         }
     }
 }

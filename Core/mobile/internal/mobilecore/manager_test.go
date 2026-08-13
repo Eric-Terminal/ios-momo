@@ -72,6 +72,33 @@ func TestCanonicalJSONKeepsClashRules(t *testing.T) {
 	}
 }
 
+func TestCopyJSONMetricsAndRejectUnknownSection(t *testing.T) {
+	configDirectory, configPath := writeTestConfig(t)
+	manager := NewManager()
+	handle, err := manager.Create(configDirectory, configPath, 128*1_048_576, 100)
+	if err != nil {
+		t.Fatalf("创建 Core：%v", err)
+	}
+	defer manager.Destroy(handle)
+
+	data, err := manager.CopyJSON(handle, JSONSectionMetrics, 0, 0)
+	if err != nil {
+		t.Fatalf("读取指标 JSON：%v", err)
+	}
+	var snapshot Snapshot
+	if err := json.Unmarshal(data, &snapshot); err != nil {
+		t.Fatalf("解析指标 JSON：%v", err)
+	}
+	if snapshot.State != StateCreated {
+		t.Fatalf("指标状态不正确：%s", snapshot.State)
+	}
+
+	_, err = manager.CopyJSON(handle, JSONSection(99), 0, 0)
+	if !errors.Is(err, ErrInvalidArgument) {
+		t.Fatalf("期望拒绝未知 JSON 区段，实际为：%v", err)
+	}
+}
+
 func writeTestConfig(t *testing.T) (string, string) {
 	t.Helper()
 	configDirectory := t.TempDir()

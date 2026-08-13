@@ -27,6 +27,19 @@ typedef enum MHCoreStack {
     MHCoreStackGVisor = 2,
 } MHCoreStack;
 
+typedef enum MHCoreDataPath {
+    MHCoreDataPathDirectUTUN = 0,
+    MHCoreDataPathPacketFlow = 1,
+} MHCoreDataPath;
+
+typedef enum MHCoreJSONSection {
+    MHCoreJSONSectionMetrics = 0,
+    MHCoreJSONSectionProxies = 1,
+    MHCoreJSONSectionConnections = 2,
+    MHCoreJSONSectionRules = 3,
+    MHCoreJSONSectionLogs = 4,
+} MHCoreJSONSection;
+
 MHCoreResult mh_core_create(
     const char *config_directory,
     const char *config_path,
@@ -42,6 +55,7 @@ MHCoreResult mh_core_start(
     MHCoreHandle handle,
     int32_t tunnel_file_descriptor,
     MHCoreStack stack,
+    MHCoreDataPath data_path,
     uint32_t mtu,
     char *error_buffer,
     int32_t error_capacity
@@ -76,6 +90,19 @@ MHCoreResult mh_core_close_connection(
 // buffer 为空或容量不足时返回 BufferTooSmall，并通过 out_length 告知所需 JSON 字节数。
 MHCoreResult mh_core_copy_snapshot(
     MHCoreHandle handle,
+    uint8_t *buffer,
+    int32_t capacity,
+    int32_t *out_length,
+    char *error_buffer,
+    int32_t error_capacity
+);
+
+// rules/logs 使用 offset/limit 分页；Core 会对每种区段继续施加不可绕过的上限。
+MHCoreResult mh_core_copy_json(
+    MHCoreHandle handle,
+    MHCoreJSONSection section,
+    int32_t offset,
+    int32_t limit,
     uint8_t *buffer,
     int32_t capacity,
     int32_t *out_length,

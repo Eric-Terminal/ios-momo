@@ -12,12 +12,34 @@ public protocol MihomoCoreBackend: Sendable {
         handle: UInt64,
         tunnelFileDescriptor: Int32,
         stack: ProxyStack,
+        dataPath: MihomoCoreDataPath,
         mtu: UInt32
     ) throws
     func stop(handle: UInt64) throws
     func destroy(handle: UInt64)
     func trimMemory(handle: UInt64) throws
     func setMemoryLimit(handle: UInt64, bytes: Int64) throws
+    func copyJSON(
+        handle: UInt64,
+        section: MihomoCoreJSONSection,
+        offset: Int32,
+        limit: Int32
+    ) throws -> Data
+    func selectProxy(handle: UInt64, groupName: String, proxyName: String) throws
+    func closeConnection(handle: UInt64, connectionID: String) throws
+}
+
+public enum MihomoCoreJSONSection: Int32, Sendable {
+    case metrics
+    case proxies
+    case connections
+    case rules
+    case logs
+}
+
+public enum MihomoCoreDataPath: Int32, Equatable, Sendable {
+    case directUTUN
+    case packetFlow
 }
 
 public struct MihomoCoreStartConfiguration: Equatable, Sendable {
@@ -25,6 +47,7 @@ public struct MihomoCoreStartConfiguration: Equatable, Sendable {
     public let configPath: String
     public let stack: ProxyStack
     public let tunnelFileDescriptor: Int32
+    public let dataPath: MihomoCoreDataPath
     public let memoryLimitBytes: Int64
     public let gcPercent: Int32
     public let mtu: UInt32
@@ -34,6 +57,7 @@ public struct MihomoCoreStartConfiguration: Equatable, Sendable {
         configPath: String,
         stack: ProxyStack,
         tunnelFileDescriptor: Int32,
+        dataPath: MihomoCoreDataPath = .directUTUN,
         memoryLimitBytes: Int64 = 34 * 1_048_576,
         gcPercent: Int32 = 50,
         mtu: UInt32 = 9_000
@@ -42,6 +66,7 @@ public struct MihomoCoreStartConfiguration: Equatable, Sendable {
         self.configPath = configPath
         self.stack = stack
         self.tunnelFileDescriptor = tunnelFileDescriptor
+        self.dataPath = dataPath
         self.memoryLimitBytes = memoryLimitBytes
         self.gcPercent = gcPercent
         self.mtu = mtu
@@ -77,6 +102,7 @@ public actor MihomoCoreLifecycle<Backend: MihomoCoreBackend> {
                 handle: newHandle,
                 tunnelFileDescriptor: configuration.tunnelFileDescriptor,
                 stack: configuration.stack,
+                dataPath: configuration.dataPath,
                 mtu: configuration.mtu
             )
             state = .running
@@ -128,6 +154,36 @@ public actor MihomoCoreLifecycle<Backend: MihomoCoreBackend> {
             return
         }
         try backend.setMemoryLimit(handle: handle, bytes: bytes)
+    }
+
+    public func copyJSON(
+        section: MihomoCoreJSONSection,
+        offset: Int32 = 0,
+        limit: Int32 = 0
+    ) throws -> Data {
+        guard let handle, state == .running else {
+            throw MihomoCoreLifecycleError.invalidTransition(from: state, operation: "copyJSON")
+        }
+        return try backend.copyJSON(
+            handle: handle,
+            section: section,
+            offset: offset,
+            limit: limit
+        )
+    }
+
+    public func selectProxy(groupName: String, proxyName: String) throws {
+        guard let handle, state == .running else {
+            throw MihomoCoreLifecycleError.invalidTransition(from: state, operation: "selectProxy")
+        }
+        try backend.selectProxy(handle: handle, groupName: groupName, proxyName: proxyName)
+    }
+
+    public func closeConnection(connectionID: String) throws {
+        guard let handle, state == .running else {
+            throw MihomoCoreLifecycleError.invalidTransition(from: state, operation: "closeConnection")
+        }
+        try backend.closeConnection(handle: handle, connectionID: connectionID)
     }
 }
 

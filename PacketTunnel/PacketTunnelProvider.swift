@@ -7,6 +7,7 @@ import TunnelCore
 final class PacketTunnelProvider: NEPacketTunnelProvider, @unchecked Sendable {
     private let lifecycle = MihomoCoreLifecycle(backend: NativeMihomoBackend())
     private var memoryMonitor: PacketTunnelMemoryMonitor?
+    private var packetFlowBridge: PacketFlowBridge?
 
     override func startTunnel(
         options: [String: NSObject]?,
@@ -22,16 +23,22 @@ final class PacketTunnelProvider: NEPacketTunnelProvider, @unchecked Sendable {
                     loadedBundle: loadedBundle
                 )
                 try await setTunnelNetworkSettings(makeNetworkSettings())
-                let tunnelFileDescriptor = try locateTunnelFileDescriptor()
+                let dataPath = try makeDataPath()
                 let configURL = loadedBundle.directoryURL.appendingPathComponent("canonical.json")
                 try await lifecycle.start(
                     configuration: MihomoCoreStartConfiguration(
                         configDirectory: loadedBundle.directoryURL.path,
                         configPath: configURL.path,
                         stack: request.stack,
-                        tunnelFileDescriptor: tunnelFileDescriptor
+                        tunnelFileDescriptor: dataPath.fileDescriptor,
+                        dataPath: dataPath.bridge == nil ? .directUTUN : .packetFlow
                     )
                 )
+                if let bridge = dataPath.bridge {
+                    try bridge.start(packetFlow: packetFlow)
+                    bridge.releaseCoreFileDescriptor()
+                    packetFlowBridge = bridge
+                }
                 let appGroupContainer = loadedBundle.directoryURL
                     .deletingLastPathComponent()
                     .deletingLastPathComponent()
@@ -49,6 +56,8 @@ final class PacketTunnelProvider: NEPacketTunnelProvider, @unchecked Sendable {
                 self.memoryMonitor = memoryMonitor
                 completion.call(nil)
             } catch {
+                packetFlowBridge?.stop()
+                packetFlowBridge = nil
                 memoryMonitor?.stop()
                 memoryMonitor = nil
                 try? await lifecycle.stop()
@@ -63,10 +72,99 @@ final class PacketTunnelProvider: NEPacketTunnelProvider, @unchecked Sendable {
     ) {
         let completion = StopCompletion(completionHandler)
         Task { [self, completion] in
+            packetFlowBridge?.stop()
+            packetFlowBridge = nil
             memoryMonitor?.stop()
             memoryMonitor = nil
             try? await lifecycle.stop()
             completion.call()
+        }
+    }
+
+    override func handleAppMessage(
+        _ messageData: Data,
+        completionHandler: ((Data?) -> Void)? = nil
+    ) {
+        let completion = MessageCompletion(completionHandler)
+        guard messageData.count <= 64 * 1_024 else {
+            completion.call(errorResponse("控制消息超过 64 KiB 限制。"))
+            return
+        }
+        let request: TunnelMessageRequest
+        do {
+            request = try JSONDecoder().decode(TunnelMessageRequest.self, from: messageData)
+            guard request.version == TunnelMessageRequest.currentVersion else {
+                throw PacketTunnelError.unsupportedMessageVersion(request.version)
+            }
+        } catch {
+            completion.call(errorResponse(error.localizedDescription))
+            return
+        }
+
+        Task { [self, completion, request] in
+            do {
+                let response: Data
+                switch request.command {
+                case .metrics:
+                    let coreMetrics = try await lifecycle.copyJSON(section: .metrics)
+                    if var object = try JSONSerialization.jsonObject(with: coreMetrics) as? [String: Any] {
+                        if let footprint = try? ProcessMemoryFootprint.current() {
+                            object["physicalFootprintBytes"] = footprint
+                        }
+                        if let snapshot = packetFlowBridge?.snapshot() {
+                            object["dataPath"] = "packet-flow"
+                            object["bridgePacketsToCore"] = snapshot.packetsToCore
+                            object["bridgePacketsToFlow"] = snapshot.packetsToFlow
+                            object["bridgeDroppedToCore"] = snapshot.droppedToCore
+                            object["bridgeDroppedToFlow"] = snapshot.droppedToFlow
+                        } else {
+                            object["dataPath"] = "direct-utun"
+                        }
+                        response = try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])
+                    } else {
+                        response = coreMetrics
+                    }
+                case .proxies:
+                    response = try await lifecycle.copyJSON(section: .proxies)
+                case .connections:
+                    response = try await lifecycle.copyJSON(
+                        section: .connections,
+                        limit: request.limit ?? 200
+                    )
+                case .rules:
+                    response = try await lifecycle.copyJSON(
+                        section: .rules,
+                        offset: request.offset ?? 0,
+                        limit: request.limit ?? 200
+                    )
+                case .logs:
+                    response = try await lifecycle.copyJSON(
+                        section: .logs,
+                        offset: request.offset ?? 0,
+                        limit: request.limit ?? 200
+                    )
+                case .selectProxy:
+                    guard let groupName = request.groupName,
+                          let proxyName = request.proxyName
+                    else {
+                        throw PacketTunnelError.messageArgumentMissing("groupName/proxyName")
+                    }
+                    try await lifecycle.selectProxy(groupName: groupName, proxyName: proxyName)
+                    response = Data("{\"ok\":true}".utf8)
+                case .closeConnection:
+                    guard let connectionID = request.connectionID else {
+                        throw PacketTunnelError.messageArgumentMissing("connectionID")
+                    }
+                    try await lifecycle.closeConnection(connectionID: connectionID)
+                    response = Data("{\"ok\":true}".utf8)
+                case .trimMemory:
+                    try await lifecycle.trimMemory()
+                    response = Data("{\"ok\":true}".utf8)
+                }
+                completion.call(response)
+            } catch {
+                completion.call(errorResponse(error.localizedDescription))
+            }
         }
     }
 
@@ -143,6 +241,21 @@ final class PacketTunnelProvider: NEPacketTunnelProvider, @unchecked Sendable {
         )
     }
 
+    private func makeDataPath() throws -> PacketTunnelDataPath {
+        do {
+            return PacketTunnelDataPath(
+                fileDescriptor: try locateTunnelFileDescriptor(),
+                bridge: nil
+            )
+        } catch {
+            let bridge = try PacketFlowBridge()
+            return PacketTunnelDataPath(
+                fileDescriptor: bridge.tunnelFileDescriptor,
+                bridge: bridge
+            )
+        }
+    }
+
     private func requiredInfoValue(forKey key: String) throws -> String {
         guard let value = Bundle.main.object(forInfoDictionaryKey: key) as? String,
               !value.isEmpty,
@@ -152,6 +265,16 @@ final class PacketTunnelProvider: NEPacketTunnelProvider, @unchecked Sendable {
         }
         return value
     }
+
+    private func errorResponse(_ message: String) -> Data {
+        (try? JSONEncoder().encode(TunnelMessageErrorResponse(error: message)))
+            ?? Data("{\"error\":\"Packet Tunnel 控制消息失败。\"}".utf8)
+    }
+}
+
+private struct PacketTunnelDataPath: @unchecked Sendable {
+    let fileDescriptor: Int32
+    let bridge: PacketFlowBridge?
 }
 
 private struct RequestedStartOptions: Sendable {
@@ -188,12 +311,26 @@ private final class StopCompletion: @unchecked Sendable {
     }
 }
 
+private final class MessageCompletion: @unchecked Sendable {
+    private let closure: ((Data?) -> Void)?
+
+    init(_ closure: ((Data?) -> Void)?) {
+        self.closure = closure
+    }
+
+    func call(_ data: Data?) {
+        closure?(data)
+    }
+}
+
 private enum PacketTunnelError: LocalizedError {
     case appGroupUnavailable(String)
     case canonicalConfigurationMissing
     case generationMismatch(expected: String, actual: String)
     case invalidStack(String)
     case missingInfoValue(String)
+    case messageArgumentMissing(String)
+    case unsupportedMessageVersion(Int)
 
     var errorDescription: String? {
         switch self {
@@ -207,6 +344,10 @@ private enum PacketTunnelError: LocalizedError {
             "不支持的 TUN 栈：\(stack)"
         case let .missingInfoValue(key):
             "Packet Tunnel 缺少有效配置：\(key)"
+        case let .messageArgumentMissing(argument):
+            "控制消息缺少参数：\(argument)"
+        case let .unsupportedMessageVersion(version):
+            "不支持的控制消息版本：\(version)"
         }
     }
 }

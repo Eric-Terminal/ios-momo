@@ -9,8 +9,10 @@ import (
 	"path/filepath"
 	"runtime"
 	"runtime/debug"
+	"sort"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/metacubex/mihomo/adapter/outboundgroup"
 	"github.com/metacubex/mihomo/component/memory"
@@ -21,6 +23,7 @@ import (
 	"github.com/metacubex/mihomo/hub/executor"
 	LC "github.com/metacubex/mihomo/listener/config"
 	singtun "github.com/metacubex/mihomo/listener/sing_tun"
+	mlog "github.com/metacubex/mihomo/log"
 	"github.com/metacubex/mihomo/tunnel"
 	"github.com/metacubex/mihomo/tunnel/statistic"
 	"golang.org/x/sys/unix"
@@ -46,6 +49,23 @@ const (
 	StackSystem Stack = iota
 	StackMixed
 	StackGVisor
+)
+
+type DataPath int32
+
+const (
+	DataPathDirectUTUN DataPath = iota
+	DataPathPacketFlow
+)
+
+type JSONSection int32
+
+const (
+	JSONSectionMetrics JSONSection = iota
+	JSONSectionProxies
+	JSONSectionConnections
+	JSONSectionRules
+	JSONSectionLogs
 )
 
 type Snapshot struct {
@@ -77,6 +97,55 @@ type instance struct {
 	previousMemoryLimit int64
 	previousGCPercent   int
 	previousMaxProcs    int
+	logMutex            sync.Mutex
+	logs                []LogEntry
+	stopLogCollector    func()
+}
+
+type ProxyNodeSnapshot struct {
+	Name  string `json:"name"`
+	Type  string `json:"type"`
+	Alive bool   `json:"alive"`
+	Delay uint16 `json:"delay"`
+}
+
+type ProxyGroupSnapshot struct {
+	Name       string              `json:"name"`
+	Type       string              `json:"type"`
+	Now        string              `json:"now"`
+	Selectable bool                `json:"selectable"`
+	Hidden     bool                `json:"hidden"`
+	Icon       string              `json:"icon,omitempty"`
+	Nodes      []ProxyNodeSnapshot `json:"nodes"`
+	Truncated  bool                `json:"truncated"`
+}
+
+type ConnectionSnapshot struct {
+	ID            string   `json:"id"`
+	Network       string   `json:"network"`
+	Source        string   `json:"source"`
+	Destination   string   `json:"destination"`
+	Host          string   `json:"host,omitempty"`
+	Process       string   `json:"process,omitempty"`
+	UploadBytes   int64    `json:"uploadBytes"`
+	DownloadBytes int64    `json:"downloadBytes"`
+	StartedAt     string   `json:"startedAt"`
+	Chains        []string `json:"chains"`
+	Rule          string   `json:"rule,omitempty"`
+	RulePayload   string   `json:"rulePayload,omitempty"`
+}
+
+type RuleSnapshot struct {
+	Index    int    `json:"index"`
+	Type     string `json:"type"`
+	Payload  string `json:"payload"`
+	Outbound string `json:"outbound"`
+}
+
+type LogEntry struct {
+	Timestamp string `json:"timestamp"`
+	Level     string `json:"level"`
+	Message   string `json:"message"`
 }
 
 type Manager struct {
@@ -140,7 +209,7 @@ func (m *Manager) Create(
 
 	handle := m.nextHandle
 	m.nextHandle++
-	m.instance = &instance{
+	current := &instance{
 		handle:              handle,
 		state:               StateCreated,
 		parsedConfig:        parsedConfig,
@@ -150,11 +219,19 @@ func (m *Manager) Create(
 		previousGCPercent:   previousGCPercent,
 		previousMaxProcs:    previousMaxProcs,
 	}
+	current.startLogCollector()
+	m.instance = current
 	restoreRuntime = false
 	return handle, nil
 }
 
-func (m *Manager) Start(handle uint64, tunnelFileDescriptor int, stack Stack, mtu uint32) error {
+func (m *Manager) Start(
+	handle uint64,
+	tunnelFileDescriptor int,
+	stack Stack,
+	dataPath DataPath,
+	mtu uint32,
+) error {
 	m.mutex.Lock()
 	defer m.mutex.Unlock()
 
@@ -175,6 +252,9 @@ func (m *Manager) Start(handle uint64, tunnelFileDescriptor int, stack Stack, mt
 	if mtu == 0 {
 		mtu = 9000
 	}
+	if dataPath != DataPathDirectUTUN && dataPath != DataPathPacketFlow {
+		return fmt.Errorf("%w：未知 TUN 数据路径 %d", ErrInvalidArgument, dataPath)
+	}
 
 	if !current.configApplied {
 		executor.ApplyConfig(current.parsedConfig, true)
@@ -191,6 +271,11 @@ func (m *Manager) Start(handle uint64, tunnelFileDescriptor int, stack Stack, mt
 	tunConfig.Stack = tunStack
 	tunConfig.MTU = mtu
 	tunConfig.FileDescriptor = ownedFileDescriptor
+	if dataPath == DataPathPacketFlow {
+		// PacketFlow 桥使用 AF_UNIX 数据报，不支持 Darwin utun 专用的 recvmsg_x/sendmsg_x 选项。
+		tunConfig.RecvMsgX = false
+		tunConfig.SendMsgX = false
+	}
 	// iOS 的路由和接口生命周期由 Network Extension 管理，Core 只消费已经建立的 utun。
 	tunConfig.AutoRoute = false
 	tunConfig.AutoRedirect = false
@@ -284,6 +369,7 @@ func (m *Manager) Destroy(handle uint64) error {
 	if current.configApplied && current.state != StateStopped {
 		executor.Shutdown()
 	}
+	current.stopLogs()
 	debug.SetMemoryLimit(current.previousMemoryLimit)
 	debug.SetGCPercent(current.previousGCPercent)
 	runtime.GOMAXPROCS(current.previousMaxProcs)
@@ -329,6 +415,33 @@ func (m *Manager) CloseConnection(handle uint64, connectionID string) error {
 	return connection.Close()
 }
 
+func (m *Manager) CopyJSON(handle uint64, section JSONSection, offset int, limit int) ([]byte, error) {
+	m.mutex.Lock()
+	defer m.mutex.Unlock()
+
+	current, err := m.requireInstance(handle)
+	if err != nil {
+		return nil, err
+	}
+	if offset < 0 || limit < 0 {
+		return nil, fmt.Errorf("%w：分页参数不能为负数", ErrInvalidArgument)
+	}
+	switch section {
+	case JSONSectionMetrics:
+		return m.snapshotLocked(current)
+	case JSONSectionProxies:
+		return json.Marshal(proxyGroupsSnapshot())
+	case JSONSectionConnections:
+		return json.Marshal(connectionsSnapshot(limit))
+	case JSONSectionRules:
+		return json.Marshal(rulesSnapshot(offset, limit))
+	case JSONSectionLogs:
+		return json.Marshal(current.logsSnapshot(offset, limit))
+	default:
+		return nil, fmt.Errorf("%w：未知 JSON 区段 %d", ErrInvalidArgument, section)
+	}
+}
+
 func (m *Manager) Snapshot(handle uint64) ([]byte, error) {
 	m.mutex.Lock()
 	defer m.mutex.Unlock()
@@ -337,6 +450,10 @@ func (m *Manager) Snapshot(handle uint64) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	return m.snapshotLocked(current)
+}
+
+func (m *Manager) snapshotLocked(current *instance) ([]byte, error) {
 	var runtimeStats runtime.MemStats
 	runtime.ReadMemStats(&runtimeStats)
 	uploadTotal, downloadTotal := statistic.DefaultManager.Total()
@@ -367,6 +484,171 @@ func (m *Manager) Snapshot(handle uint64) ([]byte, error) {
 		UploadTotal:       uploadTotal,
 		DownloadTotal:     downloadTotal,
 	})
+}
+
+func proxyGroupsSnapshot() map[string]any {
+	const maximumNodesPerGroup = 512
+	groups := make([]ProxyGroupSnapshot, 0)
+	for _, proxy := range tunnel.Proxies() {
+		group, isGroup := proxy.Adapter().(outboundgroup.ProxyGroup)
+		if !isGroup {
+			continue
+		}
+		groupProxies := group.Proxies()
+		nodeCount := min(len(groupProxies), maximumNodesPerGroup)
+		nodes := make([]ProxyNodeSnapshot, 0, nodeCount)
+		for _, node := range groupProxies[:nodeCount] {
+			delay := uint16(0)
+			alive := true
+			history := node.DelayHistory()
+			if len(history) > 0 {
+				delay = history[len(history)-1].Delay
+				alive = delay > 0
+			}
+			nodes = append(nodes, ProxyNodeSnapshot{
+				Name:  node.Name(),
+				Type:  node.Type().String(),
+				Alive: alive,
+				Delay: delay,
+			})
+		}
+		_, selectable := proxy.Adapter().(outboundgroup.SelectAble)
+		groups = append(groups, ProxyGroupSnapshot{
+			Name:       proxy.Name(),
+			Type:       proxy.Type().String(),
+			Now:        group.Now(),
+			Selectable: selectable,
+			Hidden:     group.Hidden(),
+			Icon:       group.Icon(),
+			Nodes:      nodes,
+			Truncated:  len(groupProxies) > nodeCount,
+		})
+	}
+	sort.Slice(groups, func(left, right int) bool { return groups[left].Name < groups[right].Name })
+	return map[string]any{"groups": groups}
+}
+
+func connectionsSnapshot(requestedLimit int) map[string]any {
+	limit := requestedLimit
+	if limit == 0 || limit > 512 {
+		limit = 512
+	}
+	connections := make([]ConnectionSnapshot, 0, limit)
+	total := 0
+	statistic.DefaultManager.Range(func(connection statistic.Tracker) bool {
+		total++
+		if len(connections) >= limit {
+			return true
+		}
+		info := connection.Info()
+		metadata := info.Metadata
+		snapshot := ConnectionSnapshot{
+			ID:            connection.ID(),
+			UploadBytes:   info.UploadTotal.Load(),
+			DownloadBytes: info.DownloadTotal.Load(),
+			StartedAt:     info.Start.Format(time.RFC3339Nano),
+			Chains:        []string(info.Chain),
+			Rule:          info.Rule,
+			RulePayload:   info.RulePayload,
+		}
+		if metadata != nil {
+			snapshot.Network = metadata.NetWork.String()
+			snapshot.Source = metadata.SourceAddress()
+			snapshot.Destination = metadata.RemoteAddress()
+			snapshot.Host = metadata.Host
+			snapshot.Process = metadata.Process
+		}
+		connections = append(connections, snapshot)
+		return true
+	})
+	sort.Slice(connections, func(left, right int) bool {
+		return connections[left].StartedAt > connections[right].StartedAt
+	})
+	uploadTotal, downloadTotal := statistic.DefaultManager.Total()
+	return map[string]any{
+		"uploadTotal":   uploadTotal,
+		"downloadTotal": downloadTotal,
+		"total":         total,
+		"truncated":     total > len(connections),
+		"connections":   connections,
+	}
+}
+
+func rulesSnapshot(offset int, requestedLimit int) map[string]any {
+	rules := tunnel.Rules()
+	if offset > len(rules) {
+		offset = len(rules)
+	}
+	limit := requestedLimit
+	if limit == 0 || limit > 500 {
+		limit = 200
+	}
+	end := min(offset+limit, len(rules))
+	page := make([]RuleSnapshot, 0, end-offset)
+	for index := offset; index < end; index++ {
+		rule := rules[index]
+		page = append(page, RuleSnapshot{
+			Index:    index,
+			Type:     rule.RuleType().String(),
+			Payload:  rule.Payload(),
+			Outbound: rule.Adapter(),
+		})
+	}
+	return map[string]any{
+		"total":  len(rules),
+		"offset": offset,
+		"rules":  page,
+	}
+}
+
+func (current *instance) startLogCollector() {
+	subscription := mlog.Subscribe()
+	current.stopLogCollector = func() {
+		mlog.UnSubscribe(subscription)
+	}
+	go func() {
+		for event := range subscription {
+			entry := LogEntry{
+				Timestamp: time.Now().Format(time.RFC3339Nano),
+				Level:     event.Type(),
+				Message:   event.Payload,
+			}
+			current.logMutex.Lock()
+			if len(current.logs) == 500 {
+				copy(current.logs, current.logs[1:])
+				current.logs[len(current.logs)-1] = entry
+			} else {
+				current.logs = append(current.logs, entry)
+			}
+			current.logMutex.Unlock()
+		}
+	}()
+}
+
+func (current *instance) stopLogs() {
+	if current.stopLogCollector != nil {
+		current.stopLogCollector()
+		current.stopLogCollector = nil
+	}
+}
+
+func (current *instance) logsSnapshot(offset int, requestedLimit int) map[string]any {
+	current.logMutex.Lock()
+	defer current.logMutex.Unlock()
+	limit := requestedLimit
+	if limit == 0 || limit > 500 {
+		limit = 200
+	}
+	if offset > len(current.logs) {
+		offset = len(current.logs)
+	}
+	end := min(offset+limit, len(current.logs))
+	entries := append([]LogEntry(nil), current.logs[offset:end]...)
+	return map[string]any{
+		"total":  len(current.logs),
+		"offset": offset,
+		"logs":   entries,
+	}
 }
 
 func (m *Manager) TrimMemory(handle uint64) error {

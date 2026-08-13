@@ -67,6 +67,29 @@ struct OverviewView: View {
                 }
             }
 
+            if let metrics = tunnelController.metrics {
+                Section("Core 状态") {
+                    LabeledContent(
+                        "扩展占用",
+                        value: formatBytes(Int64(metrics.physicalFootprintBytes ?? metrics.rssBytes))
+                    )
+                    LabeledContent("Go Heap", value: formatBytes(Int64(metrics.heapAllocBytes)))
+                    LabeledContent("数据路径", value: dataPathName(metrics.dataPath))
+                    LabeledContent("活动连接", value: "\(metrics.activeConnections)")
+                    LabeledContent("累计上传", value: formatBytes(metrics.uploadTotal))
+                    LabeledContent("累计下载", value: formatBytes(metrics.downloadTotal))
+                    if let droppedToCore = metrics.bridgeDroppedToCore,
+                       let droppedToFlow = metrics.bridgeDroppedToFlow,
+                       droppedToCore + droppedToFlow > 0
+                    {
+                        LabeledContent(
+                            "桥接丢包",
+                            value: "入 \(droppedToCore) / 出 \(droppedToFlow)"
+                        )
+                    }
+                }
+            }
+
             if let configurationError = configurationController.lastError {
                 Section("配置错误") {
                     Text(configurationError)
@@ -78,6 +101,13 @@ struct OverviewView: View {
         .navigationTitle("Clash Verge")
         .refreshable {
             await tunnelController.reload()
+            await tunnelController.refreshMetrics()
+        }
+        .task(id: tunnelController.status) {
+            while !Task.isCancelled, tunnelController.status == .connected {
+                await tunnelController.refreshMetrics()
+                try? await Task.sleep(for: .seconds(2))
+            }
         }
     }
 
@@ -98,5 +128,17 @@ struct OverviewView: View {
 
     private var statusColor: Color {
         tunnelController.status == .connected ? .green : .secondary
+    }
+
+    private func formatBytes(_ bytes: Int64) -> String {
+        ByteCountFormatter.string(fromByteCount: bytes, countStyle: .binary)
+    }
+
+    private func dataPathName(_ value: String?) -> String {
+        switch value {
+        case "direct-utun": "utun 直连"
+        case "packet-flow": "PacketFlow 兼容桥"
+        default: "未知"
+        }
     }
 }

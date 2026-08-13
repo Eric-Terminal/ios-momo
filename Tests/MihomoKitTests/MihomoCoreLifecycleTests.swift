@@ -67,6 +67,7 @@ private struct RecordingBackend: MihomoCoreBackend {
         handle: UInt64,
         tunnelFileDescriptor: Int32,
         stack: ProxyStack,
+        dataPath: MihomoCoreDataPath,
         mtu: UInt32
     ) throws {
         recorder.append("start:\(handle):\(stack.rawValue):\(tunnelFileDescriptor)")
@@ -89,6 +90,24 @@ private struct RecordingBackend: MihomoCoreBackend {
 
     func setMemoryLimit(handle: UInt64, bytes: Int64) throws {
         recorder.append("limit:\(handle):\(bytes)")
+    }
+
+    func copyJSON(
+        handle: UInt64,
+        section: MihomoCoreJSONSection,
+        offset: Int32,
+        limit: Int32
+    ) throws -> Data {
+        recorder.append("json:\(handle):\(section.rawValue):\(offset):\(limit)")
+        return Data("{}".utf8)
+    }
+
+    func selectProxy(handle: UInt64, groupName: String, proxyName: String) throws {
+        recorder.append("select:\(handle):\(groupName):\(proxyName)")
+    }
+
+    func closeConnection(handle: UInt64, connectionID: String) throws {
+        recorder.append("close:\(handle):\(connectionID)")
     }
 }
 

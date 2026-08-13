@@ -4,6 +4,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/socket.h>
+#include <unistd.h>
 
 static void require_result(MHCoreResult actual, MHCoreResult expected, const char *operation, const char *error) {
     if (actual == expected) {
@@ -61,6 +63,54 @@ int main(int argc, char **argv) {
         return 1;
     }
     free(snapshot);
+
+    required = 0;
+    require_result(
+        mh_core_copy_json(
+            handle,
+            MHCoreJSONSectionMetrics,
+            0,
+            0,
+            NULL,
+            0,
+            &required,
+            error,
+            sizeof(error)
+        ),
+        MHCoreResultBufferTooSmall,
+        "json-size",
+        error
+    );
+    require_result(
+        mh_core_copy_json(handle, 99, 0, 0, NULL, 0, &required, error, sizeof(error)),
+        MHCoreResultInvalidArgument,
+        "json-invalid-section",
+        error
+    );
+
+    int packet_bridge[2] = {-1, -1};
+    if (socketpair(AF_UNIX, SOCK_DGRAM, 0, packet_bridge) != 0) {
+        perror("socketpair");
+        return 1;
+    }
+    require_result(
+        mh_core_start(
+            handle,
+            packet_bridge[1],
+            MHCoreStackGVisor,
+            MHCoreDataPathPacketFlow,
+            9000,
+            error,
+            sizeof(error)
+        ),
+        MHCoreResultOK,
+        "start-packet-bridge",
+        error
+    );
+    close(packet_bridge[1]);
+    packet_bridge[1] = -1;
+    require_result(mh_core_stop(handle, error, sizeof(error)), MHCoreResultOK, "stop", error);
+    close(packet_bridge[0]);
 
     require_result(mh_core_destroy(handle, error, sizeof(error)), MHCoreResultOK, "destroy", error);
     require_result(

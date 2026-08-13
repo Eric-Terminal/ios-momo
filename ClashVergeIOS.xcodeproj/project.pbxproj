@@ -12,9 +12,11 @@
 		0D4B0348C858C7B2C516B2DC /* NativeMihomoBackend.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9DB2944FE00D1BEBFA6387AC /* NativeMihomoBackend.swift */; };
 		0EC488E7DE3AD66EBDA9B773 /* PacketTunnel.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = CC32C85E2D3E5B7DA453EB28 /* PacketTunnel.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		166549F38813CB4DB3E7AEDD /* AppCore in Frameworks */ = {isa = PBXBuildFile; productRef = 9FAD9139ED683E4B3FF9E390 /* AppCore */; };
+		2417F7FEECF9ADCD62E8E0DA /* TrafficInspectionController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9EDA92C8101DC325F470F1CE /* TrafficInspectionController.swift */; };
 		24B23A6820E6848B1675A0F1 /* SubscriptionBackgroundRefreshCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A8E3FC5E9FA1FF93CCD5BF9 /* SubscriptionBackgroundRefreshCoordinator.swift */; };
 		2DE2D65AB24F42C55254F8A7 /* RulesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A13710AD027D7E4DCCD64A5 /* RulesView.swift */; };
 		391A5102D7E86802A50DC178 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70DA9350BDD6ED59D3AA0342 /* SettingsView.swift */; };
+		39AB91C1E3EE27D0AC955195 /* TrafficInspectionCore in Frameworks */ = {isa = PBXBuildFile; productRef = 051D3F75C885DC23584943B3 /* TrafficInspectionCore */; };
 		3F5ABBA7BB079D97C7A1BE9E /* MihomoKit in Frameworks */ = {isa = PBXBuildFile; productRef = 956FC09C409C15B9CCE2667A /* MihomoKit */; };
 		454085720B068BF3D982CE6C /* RuntimeCore in Frameworks */ = {isa = PBXBuildFile; productRef = B1F148480440DE1736840F60 /* RuntimeCore */; };
 		466926E971B20E4E6A0C03B9 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 996EF13E72EE7F2A2AA37D48 /* RootView.swift */; };
@@ -33,8 +35,10 @@
 		B96EDA19BB501A68BA70C9EC /* PacketTunnelProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC579A59403A23A8E2848582 /* PacketTunnelProvider.swift */; };
 		BA75397A1BF35194FAAADCAC /* ConfigurationView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD09C8D97B15E9D2CD725D0F /* ConfigurationView.swift */; };
 		BB6474C00AEC23509CDDA61A /* libresolv.tbd in Frameworks */ = {isa = PBXBuildFile; fileRef = ED0A108DA60408E2B856E85D /* libresolv.tbd */; };
+		C22E7D18E1626611B122BA97 /* TrafficInspectionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAAFD923CC884654123DE971 /* TrafficInspectionView.swift */; };
 		CE31D1D957E7CA65434EE950 /* AppNavigation.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC445B4712D5660071DACEF9 /* AppNavigation.swift */; };
 		D8A6ADC5A10395F7915D33FD /* MihomoCore.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = 51D7E5068D9D24CFFD1D8F12 /* MihomoCore.xcframework */; };
+		ECF982B7BCD14123B9E10815 /* TrafficInspectionCore in Frameworks */ = {isa = PBXBuildFile; productRef = 71EB8D88AA81B3969B9F99CD /* TrafficInspectionCore */; };
 		EEBEABFEA9481FD4A38F5BA4 /* PacketFlowBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C5ADCB52F510D6DE1EDFD78 /* PacketFlowBridge.swift */; };
 /* End PBXBuildFile section */
 
@@ -82,12 +86,14 @@
 		9A8E3FC5E9FA1FF93CCD5BF9 /* SubscriptionBackgroundRefreshCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubscriptionBackgroundRefreshCoordinator.swift; sourceTree = "<group>"; };
 		9C829809FB8206A5974170DD /* ConfigurationController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConfigurationController.swift; sourceTree = "<group>"; };
 		9DB2944FE00D1BEBFA6387AC /* NativeMihomoBackend.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeMihomoBackend.swift; sourceTree = "<group>"; };
+		9EDA92C8101DC325F470F1CE /* TrafficInspectionController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrafficInspectionController.swift; sourceTree = "<group>"; };
 		AC579A59403A23A8E2848582 /* PacketTunnelProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PacketTunnelProvider.swift; sourceTree = "<group>"; };
 		C2B79DF9A394BBE4CA9252AA /* ClashVergeIOSApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClashVergeIOSApp.swift; sourceTree = "<group>"; };
 		CC32C85E2D3E5B7DA453EB28 /* PacketTunnel.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = PacketTunnel.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		D907632312C7A06A23D81105 /* ProxyGroupsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProxyGroupsView.swift; sourceTree = "<group>"; };
 		DC445B4712D5660071DACEF9 /* AppNavigation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppNavigation.swift; sourceTree = "<group>"; };
 		DCB1DC890D02C79A1B9DEC6E /* TunnelController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TunnelController.swift; sourceTree = "<group>"; };
+		EAAFD923CC884654123DE971 /* TrafficInspectionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrafficInspectionView.swift; sourceTree = "<group>"; };
 		ED0A108DA60408E2B856E85D /* libresolv.tbd */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.text-based-dylib-definition"; name = libresolv.tbd; path = usr/lib/libresolv.tbd; sourceTree = SDKROOT; };
 		FD09C8D97B15E9D2CD725D0F /* ConfigurationView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConfigurationView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -101,6 +107,7 @@
 				7435E9AC356CC206BF7C73D0 /* RuntimeCore in Frameworks */,
 				ABCC7F28FAF2377CA8472CB9 /* TunnelCore in Frameworks */,
 				85F768D7556A9BF6D2F487F2 /* MihomoKit in Frameworks */,
+				39AB91C1E3EE27D0AC955195 /* TrafficInspectionCore in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -113,6 +120,7 @@
 				454085720B068BF3D982CE6C /* RuntimeCore in Frameworks */,
 				A693782C1A71B02BA6A5490D /* TunnelCore in Frameworks */,
 				3F5ABBA7BB079D97C7A1BE9E /* MihomoKit in Frameworks */,
+				ECF982B7BCD14123B9E10815 /* TrafficInspectionCore in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -196,6 +204,7 @@
 				00336C90CC563E671CA3B3F0 /* QRCodeScannerView.swift */,
 				9A13710AD027D7E4DCCD64A5 /* RulesView.swift */,
 				70DA9350BDD6ED59D3AA0342 /* SettingsView.swift */,
+				EAAFD923CC884654123DE971 /* TrafficInspectionView.swift */,
 			);
 			path = Views;
 			sourceTree = "<group>";
@@ -211,6 +220,7 @@
 				46524324CD1567500C836E8C /* Info.plist */,
 				996EF13E72EE7F2A2AA37D48 /* RootView.swift */,
 				9A8E3FC5E9FA1FF93CCD5BF9 /* SubscriptionBackgroundRefreshCoordinator.swift */,
+				9EDA92C8101DC325F470F1CE /* TrafficInspectionController.swift */,
 				DCB1DC890D02C79A1B9DEC6E /* TunnelController.swift */,
 			);
 			path = App;
@@ -235,6 +245,7 @@
 				B1F148480440DE1736840F60 /* RuntimeCore */,
 				232E3A2EBFB075C02CFAF2B6 /* TunnelCore */,
 				956FC09C409C15B9CCE2667A /* MihomoKit */,
+				71EB8D88AA81B3969B9F99CD /* TrafficInspectionCore */,
 			);
 			productName = PacketTunnel;
 			productReference = CC32C85E2D3E5B7DA453EB28 /* PacketTunnel.appex */;
@@ -260,6 +271,7 @@
 				583A0E1D1058B2DC8840D3B7 /* RuntimeCore */,
 				2E8943FD61466E818C057D2D /* TunnelCore */,
 				87377E16469A6B4F7DD2C459 /* MihomoKit */,
+				051D3F75C885DC23584943B3 /* TrafficInspectionCore */,
 			);
 			productName = ClashVergeIOS;
 			productReference = 49EDD2DF934EC2589E03DADB /* ClashVergeIOS.app */;
@@ -334,6 +346,8 @@
 				2DE2D65AB24F42C55254F8A7 /* RulesView.swift in Sources */,
 				391A5102D7E86802A50DC178 /* SettingsView.swift in Sources */,
 				24B23A6820E6848B1675A0F1 /* SubscriptionBackgroundRefreshCoordinator.swift in Sources */,
+				2417F7FEECF9ADCD62E8E0DA /* TrafficInspectionController.swift in Sources */,
+				C22E7D18E1626611B122BA97 /* TrafficInspectionView.swift in Sources */,
 				99C4995B424B9D71D6B6DACF /* TunnelController.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -599,6 +613,10 @@
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
+		051D3F75C885DC23584943B3 /* TrafficInspectionCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = TrafficInspectionCore;
+		};
 		232E3A2EBFB075C02CFAF2B6 /* TunnelCore */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = TunnelCore;
@@ -610,6 +628,10 @@
 		583A0E1D1058B2DC8840D3B7 /* RuntimeCore */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = RuntimeCore;
+		};
+		71EB8D88AA81B3969B9F99CD /* TrafficInspectionCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = TrafficInspectionCore;
 		};
 		87377E16469A6B4F7DD2C459 /* MihomoKit */ = {
 			isa = XCSwiftPackageProductDependency;

@@ -53,6 +53,7 @@ func New(data []byte, upstream C.Tunnel) (*Engine, error) {
 	if err != nil {
 		return nil, err
 	}
+	defer clear(configuration.CAPrivateKeyDER)
 	providerTunnel, ok := upstream.(P.Tunnel)
 	if !ok {
 		return nil, errors.New("mihomo Tunnel 缺少 Provider 接口")
@@ -95,6 +96,8 @@ func New(data []byte, upstream C.Tunnel) (*Engine, error) {
 	}
 	return engine, nil
 }
+
+func (e *Engine) Enabled() bool { return e.policy.Enabled }
 
 func (e *Engine) HandleTCPConn(connection net.Conn, metadata *C.Metadata) {
 	host, replayedConnection := captureClientHello(connection)
@@ -227,7 +230,7 @@ func (e *Engine) handleRequest(
 		request.URL.Host = tlsHost
 	}
 	request.RequestURI = ""
-	removeHopByHopHeaders(request.Header)
+	preserveProtocolUpgrade(request.Header)
 	request = request.WithContext(context.WithValue(request.Context(), metadataContextKey{}, metadata))
 
 	response, err := e.transport.RoundTrip(request)
@@ -447,13 +450,28 @@ func sanitizeError(err error) string {
 	return message
 }
 
-func removeHopByHopHeaders(header http.Header) {
+func preserveProtocolUpgrade(header http.Header) {
+	upgrade := header.Get("Upgrade")
+	wantsUpgrade := upgrade != "" && headerContainsToken(header.Get("Connection"), "upgrade")
 	for _, key := range []string{
 		"Connection", "Proxy-Connection", "Keep-Alive", "Proxy-Authenticate",
 		"Proxy-Authorization", "Te", "Trailer", "Transfer-Encoding", "Upgrade",
 	} {
 		header.Del(key)
 	}
+	if wantsUpgrade {
+		header.Set("Connection", "Upgrade")
+		header.Set("Upgrade", upgrade)
+	}
+}
+
+func headerContainsToken(value string, token string) bool {
+	for part := range strings.SplitSeq(value, ",") {
+		if strings.EqualFold(strings.TrimSpace(part), token) {
+			return true
+		}
+	}
+	return false
 }
 
 func copyHeaders(destination http.Header, source http.Header) {

@@ -34,6 +34,31 @@ int main(int argc, char **argv) {
         return 1;
     }
 
+    char inspection_configuration[8192] = {0};
+    int inspection_length = snprintf(
+        inspection_configuration,
+        sizeof(inspection_configuration),
+        "{\"policy\":{\"enabled\":false},\"caCertificateDER\":null,"
+        "\"caPrivateKeyDER\":null,\"storageDirectory\":\"%s/inspection\"}",
+        argv[1]
+    );
+    if (inspection_length <= 0 || inspection_length >= (int)sizeof(inspection_configuration)) {
+        fprintf(stderr, "HTTPS 解密测试配置长度无效\n");
+        return 1;
+    }
+    require_result(
+        mh_core_configure_inspection(
+            handle,
+            (const uint8_t *)inspection_configuration,
+            inspection_length,
+            error,
+            sizeof(error)
+        ),
+        MHCoreResultOK,
+        "configure-inspection",
+        error
+    );
+
     int32_t required = 0;
     require_result(
         mh_core_copy_snapshot(handle, NULL, 0, &required, error, sizeof(error)),
@@ -88,6 +113,22 @@ int main(int argc, char **argv) {
         error
     );
     require_result(
+        mh_core_copy_json(
+            handle,
+            MHCoreJSONSectionInspectionStatus,
+            0,
+            0,
+            NULL,
+            0,
+            &required,
+            error,
+            sizeof(error)
+        ),
+        MHCoreResultBufferTooSmall,
+        "inspection-status",
+        error
+    );
+    require_result(
         mh_core_test_proxy(handle, "节点选择", NULL, "https://example.com", 5000, NULL, error, sizeof(error)),
         MHCoreResultInvalidArgument,
         "test-proxy-invalid-pointer",
@@ -117,6 +158,23 @@ int main(int argc, char **argv) {
         mh_core_set_mode(handle, MHCoreTunnelModeDirect, error, sizeof(error)),
         MHCoreResultOK,
         "set-mode",
+        error
+    );
+    require_result(
+        mh_core_set_inspection_pressure(
+            handle,
+            MHCoreInspectionPressureEmergency,
+            error,
+            sizeof(error)
+        ),
+        MHCoreResultOK,
+        "inspection-pressure",
+        error
+    );
+    require_result(
+        mh_core_clear_inspection_sessions(handle, error, sizeof(error)),
+        MHCoreResultOK,
+        "inspection-clear",
         error
     );
     require_result(

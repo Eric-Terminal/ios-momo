@@ -10,6 +10,7 @@ import (
 	"runtime/debug"
 	"unsafe"
 
+	"local/iosclash/mobile/internal/inspection"
 	"local/iosclash/mobile/internal/mobilecore"
 )
 
@@ -59,6 +60,24 @@ func mh_core_start(
 			mobilecore.DataPath(dataPath),
 			uint32(mtu),
 		)
+	})
+}
+
+//export mh_core_configure_inspection
+func mh_core_configure_inspection(
+	handle C.uint64_t,
+	configuration *C.uint8_t,
+	configurationLength C.int32_t,
+	errorBuffer *C.char,
+	errorCapacity C.int32_t,
+) C.int32_t {
+	return bridgeCall(errorBuffer, errorCapacity, func() error {
+		if configuration == nil || configurationLength <= 0 {
+			return fmt.Errorf("%w：HTTPS 解密配置不能为空", mobilecore.ErrInvalidArgument)
+		}
+		data := C.GoBytes(unsafe.Pointer(configuration), C.int(configurationLength))
+		defer clear(data)
+		return mobilecore.DefaultManager.ConfigureInspection(uint64(handle), data)
 	})
 }
 
@@ -273,6 +292,32 @@ func mh_core_copy_json(
 func mh_core_trim_memory(handle C.uint64_t, errorBuffer *C.char, errorCapacity C.int32_t) C.int32_t {
 	return bridgeCall(errorBuffer, errorCapacity, func() error {
 		return mobilecore.DefaultManager.TrimMemory(uint64(handle))
+	})
+}
+
+//export mh_core_set_inspection_pressure
+func mh_core_set_inspection_pressure(
+	handle C.uint64_t,
+	level C.int32_t,
+	errorBuffer *C.char,
+	errorCapacity C.int32_t,
+) C.int32_t {
+	return bridgeCall(errorBuffer, errorCapacity, func() error {
+		return mobilecore.DefaultManager.SetInspectionPressure(
+			uint64(handle),
+			inspection.PressureLevel(level),
+		)
+	})
+}
+
+//export mh_core_clear_inspection_sessions
+func mh_core_clear_inspection_sessions(
+	handle C.uint64_t,
+	errorBuffer *C.char,
+	errorCapacity C.int32_t,
+) C.int32_t {
+	return bridgeCall(errorBuffer, errorCapacity, func() error {
+		return mobilecore.DefaultManager.ClearInspectionSessions(uint64(handle))
 	})
 }
 

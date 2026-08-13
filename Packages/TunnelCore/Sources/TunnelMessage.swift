@@ -15,10 +15,13 @@ public enum TunnelMessageCommand: String, Codable, Sendable {
     case trimMemory
     case reload
     case ruleProviders
+    case inspectionSessions
+    case inspectionStatus
+    case clearInspectionSessions
 }
 
 public struct TunnelMessageRequest: Codable, Equatable, Sendable {
-    public static let currentVersion = 2
+    public static let currentVersion = 3
 
     public let version: Int
     public let command: TunnelMessageCommand

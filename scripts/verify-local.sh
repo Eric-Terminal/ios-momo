@@ -34,10 +34,13 @@ echo "验证 mihomo 稳定版本检查器。"
 
 echo "运行 Go 与 race 测试。"
 go -C "$project_dir/Core/mobile" test ./...
-go -C "$project_dir/Core/mobile" test -race ./internal/mobilecore
+go -C "$project_dir/Core/mobile" test -race ./...
 
 echo "运行 Swift 单元测试。"
 swift test --package-path "$project_dir"
+swift run \
+    --package-path "$project_dir/Tests/TemporaryInspectionHarness" \
+    TemporaryInspectionHarness
 
 echo "验证 C ABI 与 XCFramework。"
 "$project_dir/Core/scripts/test-c-abi.sh"

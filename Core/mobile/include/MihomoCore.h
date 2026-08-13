@@ -45,7 +45,16 @@ typedef enum MHCoreJSONSection {
     MHCoreJSONSectionRules = 3,
     MHCoreJSONSectionLogs = 4,
     MHCoreJSONSectionRuleProviders = 5,
+    MHCoreJSONSectionInspectionSessions = 6,
+    MHCoreJSONSectionInspectionStatus = 7,
 } MHCoreJSONSection;
+
+typedef enum MHCoreInspectionPressure {
+    MHCoreInspectionPressureNormal = 0,
+    MHCoreInspectionPressureCleanup = 1,
+    MHCoreInspectionPressureEmergency = 2,
+    MHCoreInspectionPressureDisabled = 3,
+} MHCoreInspectionPressure;
 
 MHCoreResult mh_core_create(
     const char *config_directory,
@@ -64,6 +73,15 @@ MHCoreResult mh_core_start(
     MHCoreStack stack,
     MHCoreDataPath data_path,
     uint32_t mtu,
+    char *error_buffer,
+    int32_t error_capacity
+);
+
+// 配置字节只在调用期间借用；Core 会复制并在解析后擦除其中的私钥 DER。
+MHCoreResult mh_core_configure_inspection(
+    MHCoreHandle handle,
+    const uint8_t *configuration,
+    int32_t configuration_length,
     char *error_buffer,
     int32_t error_capacity
 );
@@ -152,6 +170,19 @@ MHCoreResult mh_core_copy_json(
 );
 
 MHCoreResult mh_core_trim_memory(MHCoreHandle handle, char *error_buffer, int32_t error_capacity);
+
+MHCoreResult mh_core_set_inspection_pressure(
+    MHCoreHandle handle,
+    MHCoreInspectionPressure level,
+    char *error_buffer,
+    int32_t error_capacity
+);
+
+MHCoreResult mh_core_clear_inspection_sessions(
+    MHCoreHandle handle,
+    char *error_buffer,
+    int32_t error_capacity
+);
 
 MHCoreResult mh_core_set_memory_limit(
     MHCoreHandle handle,

@@ -29,6 +29,7 @@ import (
 	"github.com/metacubex/mihomo/tunnel"
 	"github.com/metacubex/mihomo/tunnel/statistic"
 	"golang.org/x/sys/unix"
+	"local/iosclash/mobile/internal/inspection"
 )
 
 const (
@@ -77,6 +78,8 @@ const (
 	JSONSectionRules
 	JSONSectionLogs
 	JSONSectionRuleProviders
+	JSONSectionInspectionSessions
+	JSONSectionInspectionStatus
 )
 
 type Snapshot struct {
@@ -112,6 +115,7 @@ type instance struct {
 	logMutex            sync.Mutex
 	logs                []LogEntry
 	stopLogCollector    func()
+	inspector           *inspection.Engine
 }
 
 type ProxyNodeSnapshot struct {
@@ -300,7 +304,11 @@ func (m *Manager) Start(
 	tunConfig.AutoRedirect = false
 	tunConfig.AutoDetectInterface = false
 
-	tunListener, err := singtun.New(tunConfig, tunnel.Tunnel)
+	coreTunnel := C.Tunnel(tunnel.Tunnel)
+	if current.inspector != nil && current.inspector.Enabled() {
+		coreTunnel = current.inspector
+	}
+	tunListener, err := singtun.New(tunConfig, coreTunnel)
 	if err != nil {
 		return fmt.Errorf("启动 TUN：%w", err)
 	}
@@ -308,6 +316,50 @@ func (m *Manager) Start(
 	current.state = StateRunning
 	debug.FreeOSMemory()
 	return nil
+}
+
+func (m *Manager) ConfigureInspection(handle uint64, data []byte) error {
+	m.mutex.Lock()
+	defer m.mutex.Unlock()
+	current, err := m.requireInstance(handle)
+	if err != nil {
+		return err
+	}
+	if current.state != StateCreated {
+		return fmt.Errorf("%w：HTTPS 解密配置只能在 TUN 启动前设置", ErrInvalidState)
+	}
+	inspector, err := inspection.New(data, tunnel.Tunnel)
+	if err != nil {
+		return fmt.Errorf("%w：%v", ErrConfig, err)
+	}
+	current.inspector = inspector
+	return nil
+}
+
+func (m *Manager) SetInspectionPressure(handle uint64, level inspection.PressureLevel) error {
+	m.mutex.Lock()
+	defer m.mutex.Unlock()
+	current, err := m.requireInstance(handle)
+	if err != nil {
+		return err
+	}
+	if current.inspector != nil {
+		current.inspector.SetPressure(level)
+	}
+	return nil
+}
+
+func (m *Manager) ClearInspectionSessions(handle uint64) error {
+	m.mutex.Lock()
+	defer m.mutex.Unlock()
+	current, err := m.requireInstance(handle)
+	if err != nil {
+		return err
+	}
+	if current.inspector == nil {
+		return nil
+	}
+	return current.inspector.ClearSessions()
 }
 
 func (m *Manager) Reload(handle uint64, configDirectory string, configPath string) error {
@@ -580,6 +632,19 @@ func (m *Manager) CopyJSON(handle uint64, section JSONSection, offset int, limit
 		return json.Marshal(current.logsSnapshot(offset, limit))
 	case JSONSectionRuleProviders:
 		return json.Marshal(ruleProvidersSnapshot())
+	case JSONSectionInspectionSessions:
+		if current.inspector == nil {
+			return json.Marshal(map[string]any{"total": 0, "offset": 0, "sessions": []any{}})
+		}
+		return current.inspector.SessionsJSON(offset, limit)
+	case JSONSectionInspectionStatus:
+		if current.inspector == nil {
+			return json.Marshal(map[string]any{
+				"enabled": false, "pressureLevel": 0, "activeSessions": 0,
+				"capturedSessions": 0, "bodyCaptureEnabled": false,
+			})
+		}
+		return current.inspector.StatusJSON()
 	default:
 		return nil, fmt.Errorf("%w：未知 JSON 区段 %d", ErrInvalidArgument, section)
 	}
@@ -821,6 +886,9 @@ func (m *Manager) TrimMemory(handle uint64) error {
 	current.logMutex.Lock()
 	current.logs = nil
 	current.logMutex.Unlock()
+	if current.inspector != nil {
+		current.inspector.Trim()
+	}
 	runtime.GC()
 	debug.FreeOSMemory()
 	return nil

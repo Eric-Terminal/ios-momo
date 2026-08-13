@@ -190,6 +190,47 @@ func TestSessionStoreEnforcesLimitWithinCurrentSegment(t *testing.T) {
 	}
 }
 
+func TestHopByHopHeadersPreserveWebSocketUpgrade(t *testing.T) {
+	header := http.Header{
+		"Connection":       []string{"keep-alive, Upgrade"},
+		"Upgrade":          []string{"websocket"},
+		"Proxy-Connection": []string{"keep-alive"},
+	}
+	preserveProtocolUpgrade(header)
+	if header.Get("Connection") != "Upgrade" || header.Get("Upgrade") != "websocket" {
+		t.Fatalf("WebSocket 升级头被移除：%v", header)
+	}
+	if header.Get("Proxy-Connection") != "" {
+		t.Fatalf("代理逐跳头未移除：%v", header)
+	}
+}
+
+func TestQUICBlockIsLimitedToMatchedDomainsAndPressure(t *testing.T) {
+	upstream := newTLSTestServer(t)
+	defer upstream.Close()
+	engine, _ := newTestEngine(t, upstream)
+	tunnel := engine.upstream.(*loopbackTunnel)
+
+	matched := &testUDPPacket{}
+	engine.HandleUDPPacket(matched, &C.Metadata{Host: "example.com", DstPort: 443})
+	if !matched.dropped || tunnel.udpCalls != 0 {
+		t.Fatalf("命中域名的 QUIC 未被阻断：dropped=%t calls=%d", matched.dropped, tunnel.udpCalls)
+	}
+
+	bypassed := &testUDPPacket{}
+	engine.HandleUDPPacket(bypassed, &C.Metadata{Host: "other.example", DstPort: 443})
+	if bypassed.dropped || tunnel.udpCalls != 1 {
+		t.Fatalf("未命中域名的 UDP 未旁路：dropped=%t calls=%d", bypassed.dropped, tunnel.udpCalls)
+	}
+
+	engine.SetPressure(PressureEmergency)
+	underPressure := &testUDPPacket{}
+	engine.HandleUDPPacket(underPressure, &C.Metadata{Host: "example.com", DstPort: 443})
+	if underPressure.dropped || tunnel.udpCalls != 2 {
+		t.Fatalf("紧急内存压力下 QUIC 未恢复普通代理：dropped=%t calls=%d", underPressure.dropped, tunnel.udpCalls)
+	}
+}
+
 func newTLSTestServer(t *testing.T) *httptest.Server {
 	t.Helper()
 	server := httptest.NewUnstartedServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
@@ -300,6 +341,7 @@ func directorySize(t *testing.T, directory string) int64 {
 type loopbackTunnel struct {
 	address  string
 	callback *utils.Callback[P.RuleProvider]
+	udpCalls int
 }
 
 func (t *loopbackTunnel) HandleTCPConn(connection net.Conn, _ *C.Metadata) {
@@ -321,7 +363,7 @@ func (t *loopbackTunnel) HandleTCPConn(connection net.Conn, _ *C.Metadata) {
 	<-copyDone
 }
 
-func (t *loopbackTunnel) HandleUDPPacket(C.UDPPacket, *C.Metadata) {}
+func (t *loopbackTunnel) HandleUDPPacket(C.UDPPacket, *C.Metadata) { t.udpCalls++ }
 func (t *loopbackTunnel) NatTable() C.NatTable                     { return nil }
 func (t *loopbackTunnel) Providers() map[string]P.ProxyProvider    { return nil }
 func (t *loopbackTunnel) RuleProviders() map[string]P.RuleProvider { return nil }
@@ -336,3 +378,12 @@ func headerValue(headers map[string][]string, key string) string {
 	}
 	return values[0]
 }
+
+type testUDPPacket struct {
+	dropped bool
+}
+
+func (p *testUDPPacket) Data() []byte                            { return nil }
+func (p *testUDPPacket) WriteBack([]byte, net.Addr) (int, error) { return 0, nil }
+func (p *testUDPPacket) Drop()                                   { p.dropped = true }
+func (p *testUDPPacket) LocalAddr() net.Addr                     { return nil }

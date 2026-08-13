@@ -26,6 +26,8 @@
 	<string>1.0</string>
 	<key>CFBundleVersion</key>
 	<string>1</string>
+	<key>KeychainAccessGroup</key>
+	<string>$(AppIdentifierPrefix)$(APP_GROUP_IDENTIFIER)</string>
 	<key>NSCameraUsageDescription</key>
 	<string>用于扫描配置或订阅二维码。</string>
 	<key>PacketTunnelProviderBundleIdentifier</key>
@@ -34,6 +36,8 @@
 	<array>
 		<string>fetch</string>
 	</array>
+	<key>UILaunchScreen</key>
+	<dict/>
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>
@@ -47,7 +51,5 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
-	<key>UILaunchScreen</key>
-	<dict/>
 </dict>
 </plist>

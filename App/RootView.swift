@@ -45,6 +45,7 @@ struct RootView: View {
         case .connections: ConnectionsView()
         case .rules: RulesView()
         case .logs: LogsView()
+        case .inspection: TrafficInspectionView()
         case .settings: SettingsView()
         }
     }

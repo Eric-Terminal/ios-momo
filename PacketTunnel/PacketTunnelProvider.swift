@@ -3,6 +3,7 @@ import MihomoKit
 import Network
 import NetworkExtension
 import RuntimeCore
+import TrafficInspectionCore
 import TunnelCore
 
 final class PacketTunnelProvider: NEPacketTunnelProvider, @unchecked Sendable {
@@ -49,6 +50,10 @@ final class PacketTunnelProvider: NEPacketTunnelProvider, @unchecked Sendable {
                 let appGroupContainer = loadedBundle.directoryURL
                     .deletingLastPathComponent()
                     .deletingLastPathComponent()
+                let inspectionConfiguration = try await TrafficInspectionStore(
+                    appGroupContainerURL: appGroupContainer,
+                    accessGroup: try requiredInfoValue(forKey: "KeychainAccessGroup")
+                ).runtimeConfigurationData()
                 let memoryMonitor = PacketTunnelMemoryMonitor(
                     lifecycle: lifecycle,
                     diagnosticURL: appGroupContainer
@@ -75,7 +80,8 @@ final class PacketTunnelProvider: NEPacketTunnelProvider, @unchecked Sendable {
                         stack: request.stack,
                         tunnelFileDescriptor: dataPath.fileDescriptor,
                         dataPath: dataPath.bridge == nil ? .directUTUN : .packetFlow,
-                        mtu: UInt32(networkConfiguration.mtu)
+                        mtu: UInt32(networkConfiguration.mtu),
+                        inspectionConfiguration: inspectionConfiguration
                     )
                 )
                 try ensureStartupIsActive(completion)
@@ -216,6 +222,17 @@ final class PacketTunnelProvider: NEPacketTunnelProvider, @unchecked Sendable {
                     )
                 case .ruleProviders:
                     response = try await lifecycle.copyJSON(section: .ruleProviders)
+                case .inspectionSessions:
+                    response = try await lifecycle.copyJSON(
+                        section: .inspectionSessions,
+                        offset: request.offset ?? 0,
+                        limit: request.limit ?? 100
+                    )
+                case .inspectionStatus:
+                    response = try await lifecycle.copyJSON(section: .inspectionStatus)
+                case .clearInspectionSessions:
+                    try await lifecycle.clearInspectionSessions()
+                    response = Data("{\"ok\":true}".utf8)
                 case .selectProxy:
                     guard let groupName = request.groupName,
                           let proxyName = request.proxyName

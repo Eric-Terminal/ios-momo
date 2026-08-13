@@ -21,6 +21,7 @@ func coreLifecycle() async throws {
     #expect(
         recorder.events == [
             "create:/runtime/generation-1/canonical.json",
+            "inspection:7:4",
             "start:7:system:42",
             "reload:7:/runtime/generation-2/canonical.json",
             "close-all:7",
@@ -42,14 +43,22 @@ func failedStartDestroysHandle() async {
         try await lifecycle.start(configuration: testConfiguration)
     }
     #expect(await lifecycle.state == .idle)
-    #expect(recorder.events == ["create:/runtime/generation-1/canonical.json", "start:7:system:42", "destroy:7"])
+    #expect(
+        recorder.events == [
+            "create:/runtime/generation-1/canonical.json",
+            "inspection:7:4",
+            "start:7:system:42",
+            "destroy:7",
+        ]
+    )
 }
 
 private let testConfiguration = MihomoCoreStartConfiguration(
     configDirectory: "/runtime/generation-1",
     configPath: "/runtime/generation-1/canonical.json",
     stack: .system,
-    tunnelFileDescriptor: 42
+    tunnelFileDescriptor: 42,
+    inspectionConfiguration: Data("mitm".utf8)
 )
 
 private final class BackendRecorder: @unchecked Sendable {
@@ -92,6 +101,10 @@ private struct RecordingBackend: MihomoCoreBackend {
         }
     }
 
+    func configureInspection(handle: UInt64, configuration: Data) throws {
+        recorder.append("inspection:\(handle):\(configuration.count)")
+    }
+
     func stop(handle: UInt64) throws {
         recorder.append("stop:\(handle)")
     }
@@ -110,6 +123,14 @@ private struct RecordingBackend: MihomoCoreBackend {
 
     func setMemoryLimit(handle: UInt64, bytes: Int64) throws {
         recorder.append("limit:\(handle):\(bytes)")
+    }
+
+    func setInspectionPressure(handle: UInt64, level: MihomoInspectionPressure) throws {
+        recorder.append("inspection-pressure:\(handle):\(level.rawValue)")
+    }
+
+    func clearInspectionSessions(handle: UInt64) throws {
+        recorder.append("inspection-clear:\(handle)")
     }
 
     func copyJSON(

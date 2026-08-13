@@ -18,6 +18,7 @@ final class PacketTunnelMemoryMonitor: @unchecked Sendable {
     private var timer: DispatchSourceTimer?
     private var pressureSource: DispatchSourceMemoryPressure?
     private var reducedSoftLimit = false
+    private var inspectionPressure = MihomoInspectionPressure.normal
     private var maintenanceInFlight = false
     private var terminationRequested = false
 
@@ -78,7 +79,7 @@ final class PacketTunnelMemoryMonitor: @unchecked Sendable {
         }
         switch MemoryPressurePolicy().action(for: footprint) {
         case .none:
-            if stateLock.withLock({ reducedSoftLimit }) {
+            if stateLock.withLock({ reducedSoftLimit || inspectionPressure != .normal }) {
                 scheduleMaintenance(.restoreSoftLimit)
             }
         case .trim:
@@ -92,6 +93,11 @@ final class PacketTunnelMemoryMonitor: @unchecked Sendable {
                 return true
             }
             guard shouldTerminate else { return }
+            Task { [lifecycle] in
+                try? await lifecycle.setInspectionPressure(.disabled)
+                try? await lifecycle.trimMemory()
+            }
+            stateLock.withLock { inspectionPressure = .disabled }
             persistTerminationRecord(footprintBytes: footprint)
             cancelTunnel(PacketTunnelMemoryError.hardLimitExceeded(footprint))
         }
@@ -107,16 +113,24 @@ final class PacketTunnelMemoryMonitor: @unchecked Sendable {
         Task { [self] in
             switch action {
             case .trim:
+                try? await lifecycle.setInspectionPressure(.cleanup)
                 try? await lifecycle.trimMemory()
+                stateLock.withLock { inspectionPressure = .cleanup }
             case .reduceSoftLimitAndTrim:
-                // 紧急阈值下优先释放连接持有的缓冲；应用可在网络恢复后自行重连。
-                try? await lifecycle.closeAllConnections()
+                try? await lifecycle.setInspectionPressure(.emergency)
                 try? await lifecycle.setMemoryLimit(bytes: Self.emergencyGoLimit)
                 try? await lifecycle.trimMemory()
-                stateLock.withLock { reducedSoftLimit = true }
+                stateLock.withLock {
+                    reducedSoftLimit = true
+                    inspectionPressure = .emergency
+                }
             case .restoreSoftLimit:
+                try? await lifecycle.setInspectionPressure(.normal)
                 try? await lifecycle.setMemoryLimit(bytes: Self.normalGoLimit)
-                stateLock.withLock { reducedSoftLimit = false }
+                stateLock.withLock {
+                    reducedSoftLimit = false
+                    inspectionPressure = .normal
+                }
             }
             stateLock.withLock { maintenanceInFlight = false }
         }

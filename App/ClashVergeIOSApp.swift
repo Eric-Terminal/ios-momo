@@ -4,6 +4,7 @@ import SwiftUI
 struct ClashVergeIOSApp: App {
     @State private var tunnelController = TunnelController()
     @State private var configurationController = ConfigurationController()
+    @State private var trafficInspectionController = TrafficInspectionController()
     private let subscriptionRefreshCoordinator = SubscriptionBackgroundRefreshCoordinator()
 
     init() {
@@ -15,6 +16,7 @@ struct ClashVergeIOSApp: App {
             RootView()
                 .environment(tunnelController)
                 .environment(configurationController)
+                .environment(trafficInspectionController)
                 .task {
                     subscriptionRefreshCoordinator.bind(controller: configurationController)
                     configurationController.onRuntimeConfigurationCommitted = { generation in
@@ -25,7 +27,8 @@ struct ClashVergeIOSApp: App {
                     }
                     async let loadConfigurations: Void = configurationController.load()
                     async let loadTunnel: Void = tunnelController.reload()
-                    _ = await (loadConfigurations, loadTunnel)
+                    async let loadInspection: Void = trafficInspectionController.load()
+                    _ = await (loadConfigurations, loadTunnel, loadInspection)
                     await configurationController.refreshDueSubscriptions()
                     subscriptionRefreshCoordinator.schedule()
                 }

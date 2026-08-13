@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"os"
 	"path/filepath"
@@ -42,6 +43,9 @@ func parseConfiguration(data []byte) (RuntimeConfiguration, *x509.Certificate, *
 	var configuration RuntimeConfiguration
 	if err := decoder.Decode(&configuration); err != nil {
 		return RuntimeConfiguration{}, nil, nil, fmt.Errorf("解析 HTTPS 解密配置：%w", err)
+	}
+	if decoder.Decode(&struct{}{}) != io.EOF {
+		return RuntimeConfiguration{}, nil, nil, errors.New("HTTPS 解密配置包含多余内容")
 	}
 	configuration.Policy.normalize()
 	if !filepath.IsAbs(configuration.StorageDirectory) {

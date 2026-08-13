@@ -55,6 +55,22 @@ final class NativeMihomoBackend: MihomoCoreBackend, @unchecked Sendable {
         try check(result, errorBuffer: errorBuffer)
     }
 
+    func configureInspection(handle: UInt64, configuration: Data) throws {
+        var errorBuffer = makeErrorBuffer()
+        let result = configuration.withUnsafeBytes { configurationPointer in
+            errorBuffer.withUnsafeMutableBufferPointer { errorPointer in
+                mh_core_configure_inspection(
+                    handle,
+                    configurationPointer.bindMemory(to: UInt8.self).baseAddress,
+                    Int32(configurationPointer.count),
+                    errorPointer.baseAddress,
+                    Int32(errorPointer.count)
+                )
+            }
+        }
+        try check(result, errorBuffer: errorBuffer)
+    }
+
     func stop(handle: UInt64) throws {
         var errorBuffer = makeErrorBuffer()
         let result = errorBuffer.withUnsafeMutableBufferPointer { errorPointer in
@@ -102,6 +118,34 @@ final class NativeMihomoBackend: MihomoCoreBackend, @unchecked Sendable {
             mh_core_set_memory_limit(
                 handle,
                 bytes,
+                errorPointer.baseAddress,
+                Int32(errorPointer.count)
+            )
+        }
+        try check(result, errorBuffer: errorBuffer)
+    }
+
+    func setInspectionPressure(
+        handle: UInt64,
+        level: MihomoInspectionPressure
+    ) throws {
+        var errorBuffer = makeErrorBuffer()
+        let result = errorBuffer.withUnsafeMutableBufferPointer { errorPointer in
+            mh_core_set_inspection_pressure(
+                handle,
+                nativeInspectionPressure(level),
+                errorPointer.baseAddress,
+                Int32(errorPointer.count)
+            )
+        }
+        try check(result, errorBuffer: errorBuffer)
+    }
+
+    func clearInspectionSessions(handle: UInt64) throws {
+        var errorBuffer = makeErrorBuffer()
+        let result = errorBuffer.withUnsafeMutableBufferPointer { errorPointer in
+            mh_core_clear_inspection_sessions(
+                handle,
                 errorPointer.baseAddress,
                 Int32(errorPointer.count)
             )
@@ -310,6 +354,19 @@ final class NativeMihomoBackend: MihomoCoreBackend, @unchecked Sendable {
         case .rules: MHCoreJSONSectionRules
         case .logs: MHCoreJSONSectionLogs
         case .ruleProviders: MHCoreJSONSectionRuleProviders
+        case .inspectionSessions: MHCoreJSONSectionInspectionSessions
+        case .inspectionStatus: MHCoreJSONSectionInspectionStatus
+        }
+    }
+
+    private func nativeInspectionPressure(
+        _ level: MihomoInspectionPressure
+    ) -> MHCoreInspectionPressure {
+        switch level {
+        case .normal: MHCoreInspectionPressureNormal
+        case .cleanup: MHCoreInspectionPressureCleanup
+        case .emergency: MHCoreInspectionPressureEmergency
+        case .disabled: MHCoreInspectionPressureDisabled
         }
     }
 

@@ -94,7 +94,9 @@ public actor TrafficInspectionStore {
     public func runtimeConfigurationData() throws -> Data {
         let policy = try loadPolicy()
         let authority = try loadAuthority()
-        let privateKey = try secrets.loadPrivateKey(accessGroup: accessGroup)
+        let privateKey = policy.enabled
+            ? try secrets.loadPrivateKey(accessGroup: accessGroup)
+            : nil
         if policy.enabled, (authority == nil || privateKey == nil) {
             throw TrafficInspectionStoreError.authorityMissing
         }
@@ -105,7 +107,7 @@ public actor TrafficInspectionStore {
         )
         let configuration = TrafficInspectionRuntimeConfiguration(
             policy: policy,
-            caCertificateDER: authority?.certificateDER,
+            caCertificateDER: policy.enabled ? authority?.certificateDER : nil,
             caPrivateKeyDER: privateKey,
             storageDirectory: sessionsDirectoryURL.path
         )

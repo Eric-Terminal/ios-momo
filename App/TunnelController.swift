@@ -3,6 +3,7 @@ import MihomoKit
 import NetworkExtension
 import Observation
 import RuntimeCore
+import TrafficInspectionCore
 import TunnelCore
 
 @MainActor
@@ -46,6 +47,18 @@ final class TunnelController {
     private(set) var rules = MihomoRulesPage(total: 0, offset: 0, rules: [])
     private(set) var ruleProviders = MihomoRuleProvidersSnapshot(providers: [])
     private(set) var logs = MihomoLogsPage(total: 0, offset: 0, logs: [])
+    private(set) var inspectionSessions = TrafficInspectionSessionsPage(
+        total: 0,
+        offset: 0,
+        sessions: []
+    )
+    private(set) var inspectionStatus = TrafficInspectionStatus(
+        enabled: false,
+        pressureLevel: 0,
+        activeSessions: 0,
+        capturedSessions: 0,
+        bodyCaptureEnabled: false
+    )
     private(set) var testingProxyKeys: Set<String> = []
     private(set) var testingProxyGroupNames: Set<String> = []
     private(set) var isOnDemandEnabled = false
@@ -227,6 +240,30 @@ final class TunnelController {
                 TunnelMessageRequest(command: .logs, offset: offset, limit: 200),
                 as: MihomoLogsPage.self
             )
+        }
+    }
+
+    func refreshInspection(offset: Int32 = 0) async {
+        await performControlRequest {
+            inspectionSessions = try await decodeResponse(
+                TunnelMessageRequest(
+                    command: .inspectionSessions,
+                    offset: offset,
+                    limit: 100
+                ),
+                as: TrafficInspectionSessionsPage.self
+            )
+            inspectionStatus = try await decodeResponse(
+                TunnelMessageRequest(command: .inspectionStatus),
+                as: TrafficInspectionStatus.self
+            )
+        }
+    }
+
+    func clearInspectionSessions() async {
+        await performControlRequest {
+            _ = try await send(TunnelMessageRequest(command: .clearInspectionSessions))
+            inspectionSessions = TrafficInspectionSessionsPage(total: 0, offset: 0, sessions: [])
         }
     }
 
@@ -483,7 +520,9 @@ final class TunnelController {
         if let remoteError = try? JSONDecoder().decode(TunnelMessageErrorResponse.self, from: data) {
             throw ProductConfigurationError.providerMessage(remoteError.error)
         }
-        return try JSONDecoder().decode(type, from: data)
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        return try decoder.decode(type, from: data)
     }
 
     private func send(_ request: TunnelMessageRequest) async throws -> Data {

@@ -31,6 +31,7 @@ enum AppSection: String, CaseIterable, Identifiable {
     case connections
     case rules
     case logs
+    case inspection
     case settings
 
     var id: Self { self }
@@ -43,6 +44,7 @@ enum AppSection: String, CaseIterable, Identifiable {
         case .connections: "连接"
         case .rules: "规则"
         case .logs: "日志"
+        case .inspection: "解密"
         case .settings: "设置"
         }
     }
@@ -55,6 +57,7 @@ enum AppSection: String, CaseIterable, Identifiable {
         case .connections: "network"
         case .rules: "list.bullet.rectangle"
         case .logs: "text.alignleft"
+        case .inspection: "lock.open.display"
         case .settings: "gearshape"
         }
     }

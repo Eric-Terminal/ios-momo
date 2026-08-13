@@ -15,11 +15,14 @@ public protocol MihomoCoreBackend: Sendable {
         dataPath: MihomoCoreDataPath,
         mtu: UInt32
     ) throws
+    func configureInspection(handle: UInt64, configuration: Data) throws
     func reload(handle: UInt64, configDirectory: String, configPath: String) throws
     func stop(handle: UInt64) throws
     func destroy(handle: UInt64)
     func trimMemory(handle: UInt64) throws
     func setMemoryLimit(handle: UInt64, bytes: Int64) throws
+    func setInspectionPressure(handle: UInt64, level: MihomoInspectionPressure) throws
+    func clearInspectionSessions(handle: UInt64) throws
     func copyJSON(
         handle: UInt64,
         section: MihomoCoreJSONSection,
@@ -52,6 +55,15 @@ public enum MihomoCoreJSONSection: Int32, Sendable {
     case rules
     case logs
     case ruleProviders
+    case inspectionSessions
+    case inspectionStatus
+}
+
+public enum MihomoInspectionPressure: Int32, Sendable {
+    case normal
+    case cleanup
+    case emergency
+    case disabled
 }
 
 public enum MihomoCoreDataPath: Int32, Equatable, Sendable {
@@ -68,6 +80,7 @@ public struct MihomoCoreStartConfiguration: Equatable, Sendable {
     public let memoryLimitBytes: Int64
     public let gcPercent: Int32
     public let mtu: UInt32
+    public let inspectionConfiguration: Data?
 
     public init(
         configDirectory: String,
@@ -77,7 +90,8 @@ public struct MihomoCoreStartConfiguration: Equatable, Sendable {
         dataPath: MihomoCoreDataPath = .directUTUN,
         memoryLimitBytes: Int64 = 34 * 1_048_576,
         gcPercent: Int32 = 50,
-        mtu: UInt32 = 9_000
+        mtu: UInt32 = 9_000,
+        inspectionConfiguration: Data? = nil
     ) {
         self.configDirectory = configDirectory
         self.configPath = configPath
@@ -87,6 +101,7 @@ public struct MihomoCoreStartConfiguration: Equatable, Sendable {
         self.memoryLimitBytes = memoryLimitBytes
         self.gcPercent = gcPercent
         self.mtu = mtu
+        self.inspectionConfiguration = inspectionConfiguration
     }
 }
 
@@ -115,6 +130,12 @@ public actor MihomoCoreLifecycle<Backend: MihomoCoreBackend> {
                 gcPercent: configuration.gcPercent
             )
             handle = newHandle
+            if let inspectionConfiguration = configuration.inspectionConfiguration {
+                try backend.configureInspection(
+                    handle: newHandle,
+                    configuration: inspectionConfiguration
+                )
+            }
             try backend.start(
                 handle: newHandle,
                 tunnelFileDescriptor: configuration.tunnelFileDescriptor,
@@ -182,6 +203,21 @@ public actor MihomoCoreLifecycle<Backend: MihomoCoreBackend> {
             return
         }
         try backend.setMemoryLimit(handle: handle, bytes: bytes)
+    }
+
+    public func setInspectionPressure(_ level: MihomoInspectionPressure) throws {
+        guard let handle, state == .running else { return }
+        try backend.setInspectionPressure(handle: handle, level: level)
+    }
+
+    public func clearInspectionSessions() throws {
+        guard let handle, state == .running else {
+            throw MihomoCoreLifecycleError.invalidTransition(
+                from: state,
+                operation: "clearInspectionSessions"
+            )
+        }
+        try backend.clearInspectionSessions(handle: handle)
     }
 
     public func copyJSON(

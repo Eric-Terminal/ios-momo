@@ -229,6 +229,9 @@ private struct ConfigurationEditorView: View {
     @State private var mergeYAML: String
     @State private var script: String
     @State private var refreshIntervalMinutes: Int
+    @State private var previewJSON = ""
+    @State private var showsPreview = false
+    @State private var pendingRevision: ConfigurationProfileRevision?
 
     init(profile: ConfigurationProfile) {
         self.profile = profile
@@ -273,6 +276,57 @@ private struct ConfigurationEditorView: View {
                     }
                 }
             }
+            Section("编译结果") {
+                Button("预览增强后的配置", systemImage: "doc.text.magnifyingglass") {
+                    Task {
+                        if let preview = await configurationController.preview(
+                            profileID: profile.id,
+                            mergeYAML: mergeYAML,
+                            script: script
+                        ) {
+                            previewJSON = preview
+                            showsPreview = true
+                        }
+                    }
+                }
+                if !configurationController.scriptLogs.isEmpty,
+                   profile.id == configurationController.selectedProfileID
+                {
+                    ForEach(
+                        Array(configurationController.scriptLogs.prefix(10).enumerated()),
+                        id: \.offset
+                    ) { _, entry in
+                        LabeledContent(entry.level.uppercased()) {
+                            Text(entry.message)
+                                .font(.system(.caption, design: .monospaced))
+                                .lineLimit(3)
+                        }
+                    }
+                }
+            }
+            if let revisions = configurationController.revisions[profile.id],
+               !revisions.isEmpty
+            {
+                Section("历史版本") {
+                    ForEach(revisions) { revision in
+                        Button {
+                            pendingRevision = revision
+                        } label: {
+                            HStack {
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(revision.profile.name)
+                                        .foregroundStyle(.primary)
+                                    Text(revision.createdAt, style: .relative)
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                Image(systemName: "arrow.counterclockwise")
+                            }
+                        }
+                    }
+                }
+            }
         }
         .navigationTitle(profile.name)
         .navigationBarTitleDisplayMode(.inline)
@@ -293,6 +347,47 @@ private struct ConfigurationEditorView: View {
                         )
                     }
                 }
+            }
+        }
+        .task {
+            configurationController.loadRevisions(profileID: profile.id)
+        }
+        .sheet(isPresented: $showsPreview) {
+            NavigationStack {
+                ScrollView {
+                    Text(previewJSON)
+                        .font(.system(.caption, design: .monospaced))
+                        .textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding()
+                }
+                .navigationTitle("配置预览")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("完成") { showsPreview = false }
+                    }
+                }
+            }
+        }
+        .confirmationDialog(
+            "恢复这个历史版本？",
+            isPresented: Binding(
+                get: { pendingRevision != nil },
+                set: { if !$0 { pendingRevision = nil } }
+            ),
+            titleVisibility: .visible
+        ) {
+            Button("恢复") {
+                guard let revision = pendingRevision else { return }
+                pendingRevision = nil
+                dismiss()
+                Task { await configurationController.restore(revision) }
+            }
+            Button("取消", role: .cancel) { pendingRevision = nil }
+        } message: {
+            if let pendingRevision {
+                Text("将恢复 \(pendingRevision.createdAt.formatted()) 保存的配置内容与增强链。")
             }
         }
     }

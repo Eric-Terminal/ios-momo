@@ -1,6 +1,6 @@
-import AppCore
 import Foundation
 import MihomoKit
+import RuntimeCore
 import Testing
 
 @Test("Core 生命周期严格创建、启动、停止并销毁一次")

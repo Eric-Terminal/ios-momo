@@ -1,7 +1,7 @@
-import AppCore
 import Darwin
 import MihomoKit
 import NetworkExtension
+import RuntimeCore
 import TunnelCore
 
 final class PacketTunnelProvider: NEPacketTunnelProvider, @unchecked Sendable {

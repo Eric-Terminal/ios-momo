@@ -1,4 +1,4 @@
-import AppCore
+import RuntimeCore
 import Foundation
 
 public struct TunnelStartRequest: Codable, Equatable, Sendable {

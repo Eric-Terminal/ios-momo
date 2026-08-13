@@ -16,18 +16,19 @@
 		2DE2D65AB24F42C55254F8A7 /* RulesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A13710AD027D7E4DCCD64A5 /* RulesView.swift */; };
 		391A5102D7E86802A50DC178 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70DA9350BDD6ED59D3AA0342 /* SettingsView.swift */; };
 		3F5ABBA7BB079D97C7A1BE9E /* MihomoKit in Frameworks */ = {isa = PBXBuildFile; productRef = 956FC09C409C15B9CCE2667A /* MihomoKit */; };
-		454085720B068BF3D982CE6C /* AppCore in Frameworks */ = {isa = PBXBuildFile; productRef = 77318FEDE8621141A426BD87 /* AppCore */; };
+		454085720B068BF3D982CE6C /* RuntimeCore in Frameworks */ = {isa = PBXBuildFile; productRef = B1F148480440DE1736840F60 /* RuntimeCore */; };
 		466926E971B20E4E6A0C03B9 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 996EF13E72EE7F2A2AA37D48 /* RootView.swift */; };
 		49766CB932C09FC61D8D8ACD /* ProxyGroupsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D907632312C7A06A23D81105 /* ProxyGroupsView.swift */; };
 		4C930A19D26BAF141AA0C997 /* PacketTunnelMemoryMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65E44F1E9A4D2CA276C48AE7 /* PacketTunnelMemoryMonitor.swift */; };
 		5C6E8E4DC9309E12572AFF39 /* ConnectionsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 711042ECBDAEEA4BC7120C92 /* ConnectionsView.swift */; };
-		7435E9AC356CC206BF7C73D0 /* TunnelCore in Frameworks */ = {isa = PBXBuildFile; productRef = 2E8943FD61466E818C057D2D /* TunnelCore */; };
+		7435E9AC356CC206BF7C73D0 /* RuntimeCore in Frameworks */ = {isa = PBXBuildFile; productRef = 583A0E1D1058B2DC8840D3B7 /* RuntimeCore */; };
+		85F768D7556A9BF6D2F487F2 /* MihomoKit in Frameworks */ = {isa = PBXBuildFile; productRef = 87377E16469A6B4F7DD2C459 /* MihomoKit */; };
 		99C4995B424B9D71D6B6DACF /* TunnelController.swift in Sources */ = {isa = PBXBuildFile; fileRef = DCB1DC890D02C79A1B9DEC6E /* TunnelController.swift */; };
 		9AB286A113AE1F8EE83E630C /* ClashVergeIOSApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2B79DF9A394BBE4CA9252AA /* ClashVergeIOSApp.swift */; };
 		9B3AEF484E98C7B99769D0B6 /* OverviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2066B894920E5771517A2D43 /* OverviewView.swift */; };
 		9DF5C35AC1D1F854EC2ECDB7 /* ConfigurationController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C829809FB8206A5974170DD /* ConfigurationController.swift */; };
 		A693782C1A71B02BA6A5490D /* TunnelCore in Frameworks */ = {isa = PBXBuildFile; productRef = 232E3A2EBFB075C02CFAF2B6 /* TunnelCore */; };
-		ABCC7F28FAF2377CA8472CB9 /* MihomoKit in Frameworks */ = {isa = PBXBuildFile; productRef = 87377E16469A6B4F7DD2C459 /* MihomoKit */; };
+		ABCC7F28FAF2377CA8472CB9 /* TunnelCore in Frameworks */ = {isa = PBXBuildFile; productRef = 2E8943FD61466E818C057D2D /* TunnelCore */; };
 		B0CEE3B54B76572EB0A9CD0F /* QRCodeScannerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00336C90CC563E671CA3B3F0 /* QRCodeScannerView.swift */; };
 		B96EDA19BB501A68BA70C9EC /* PacketTunnelProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC579A59403A23A8E2848582 /* PacketTunnelProvider.swift */; };
 		BA75397A1BF35194FAAADCAC /* ConfigurationView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD09C8D97B15E9D2CD725D0F /* ConfigurationView.swift */; };
@@ -95,8 +96,9 @@
 			buildActionMask = 2147483647;
 			files = (
 				166549F38813CB4DB3E7AEDD /* AppCore in Frameworks */,
-				7435E9AC356CC206BF7C73D0 /* TunnelCore in Frameworks */,
-				ABCC7F28FAF2377CA8472CB9 /* MihomoKit in Frameworks */,
+				7435E9AC356CC206BF7C73D0 /* RuntimeCore in Frameworks */,
+				ABCC7F28FAF2377CA8472CB9 /* TunnelCore in Frameworks */,
+				85F768D7556A9BF6D2F487F2 /* MihomoKit in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -106,7 +108,7 @@
 			files = (
 				D8A6ADC5A10395F7915D33FD /* MihomoCore.xcframework in Frameworks */,
 				BB6474C00AEC23509CDDA61A /* libresolv.tbd in Frameworks */,
-				454085720B068BF3D982CE6C /* AppCore in Frameworks */,
+				454085720B068BF3D982CE6C /* RuntimeCore in Frameworks */,
 				A693782C1A71B02BA6A5490D /* TunnelCore in Frameworks */,
 				3F5ABBA7BB079D97C7A1BE9E /* MihomoKit in Frameworks */,
 			);
@@ -227,7 +229,7 @@
 			);
 			name = PacketTunnel;
 			packageProductDependencies = (
-				77318FEDE8621141A426BD87 /* AppCore */,
+				B1F148480440DE1736840F60 /* RuntimeCore */,
 				232E3A2EBFB075C02CFAF2B6 /* TunnelCore */,
 				956FC09C409C15B9CCE2667A /* MihomoKit */,
 			);
@@ -252,6 +254,7 @@
 			name = ClashVergeIOS;
 			packageProductDependencies = (
 				9FAD9139ED683E4B3FF9E390 /* AppCore */,
+				583A0E1D1058B2DC8840D3B7 /* RuntimeCore */,
 				2E8943FD61466E818C057D2D /* TunnelCore */,
 				87377E16469A6B4F7DD2C459 /* MihomoKit */,
 			);
@@ -600,9 +603,9 @@
 			isa = XCSwiftPackageProductDependency;
 			productName = TunnelCore;
 		};
-		77318FEDE8621141A426BD87 /* AppCore */ = {
+		583A0E1D1058B2DC8840D3B7 /* RuntimeCore */ = {
 			isa = XCSwiftPackageProductDependency;
-			productName = AppCore;
+			productName = RuntimeCore;
 		};
 		87377E16469A6B4F7DD2C459 /* MihomoKit */ = {
 			isa = XCSwiftPackageProductDependency;
@@ -615,6 +618,10 @@
 		9FAD9139ED683E4B3FF9E390 /* AppCore */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = AppCore;
+		};
+		B1F148480440DE1736840F60 /* RuntimeCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = RuntimeCore;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

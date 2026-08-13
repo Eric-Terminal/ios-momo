@@ -1,4 +1,4 @@
-import AppCore
+import RuntimeCore
 import SwiftUI
 
 struct OverviewView: View {

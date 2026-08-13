@@ -18,6 +18,27 @@ func saveAndUpdateProfile() throws {
 
         #expect(try store.loadProfiles() == [profile])
         #expect(try store.loadSource(profileID: profile.id).contains("example.com"))
+        let revisions = try store.loadRevisions(profileID: profile.id)
+        #expect(revisions.count == 1)
+        #expect(revisions.first?.profile.name == "机场 A")
+        #expect(
+            try store.loadRevisionSource(profileID: profile.id, revisionID: revisions[0].id)
+                == "rules: [MATCH,DIRECT]"
+        )
+    }
+}
+
+@Test("仅更新订阅检查元数据不会制造配置历史")
+func skipMetadataOnlyHistory() throws {
+    try withProfileTemporaryDirectory { rootURL in
+        let store = ProfileLibraryStore(rootURL: rootURL)
+        var profile = ConfigurationProfile(name: "远程配置", sourceKind: .remote)
+        try store.saveProfile(profile, sourceYAML: "rules: []")
+        profile.lastRefreshedAt = Date()
+        profile.entityTag = "revision-2"
+        try store.saveProfile(profile, sourceYAML: "rules: []")
+
+        #expect(try store.loadRevisions(profileID: profile.id).isEmpty)
     }
 }
 

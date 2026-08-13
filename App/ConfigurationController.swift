@@ -1,6 +1,7 @@
 import AppCore
 import Foundation
 import Observation
+import RuntimeCore
 
 @MainActor
 @Observable
@@ -12,6 +13,7 @@ final class ConfigurationController {
     private(set) var selectedProfileID: UUID?
     private(set) var activeGeneration: String?
     private(set) var scriptLogs: [ConfigurationScriptLog] = []
+    private(set) var revisions: [UUID: [ConfigurationProfileRevision]] = [:]
     private(set) var isBusy = false
     private(set) var lastError: String?
 
@@ -153,11 +155,14 @@ final class ConfigurationController {
                 throw ConfigurationControllerError.profileMissing
             }
             let source = try profileStore.loadSource(profileID: profileID)
-            profiles[index].mergeYAML = mergeYAML
-            profiles[index].script = script
-            profiles[index].refreshIntervalMinutes = refreshIntervalMinutes
-            profiles[index].updatedAt = Date()
-            try profileStore.saveProfile(profiles[index], sourceYAML: source)
+            var updatedProfile = profiles[index]
+            updatedProfile.mergeYAML = mergeYAML
+            updatedProfile.script = script
+            updatedProfile.refreshIntervalMinutes = refreshIntervalMinutes
+            updatedProfile.updatedAt = Date()
+            try profileStore.saveProfile(updatedProfile, sourceYAML: source)
+            profiles[index] = updatedProfile
+            revisions[profileID] = try profileStore.loadRevisions(profileID: profileID)
             if selectedProfileID == profileID {
                 try await compileSelected()
             }
@@ -176,6 +181,80 @@ final class ConfigurationController {
             lastError = nil
         } catch {
             lastError = error.localizedDescription
+        }
+    }
+
+    func loadRevisions(profileID: UUID) {
+        do {
+            revisions[profileID] = try profileStore?.loadRevisions(profileID: profileID) ?? []
+            lastError = nil
+        } catch {
+            lastError = error.localizedDescription
+        }
+    }
+
+    func restore(_ revision: ConfigurationProfileRevision) async {
+        isBusy = true
+        defer { isBusy = false }
+        do {
+            guard let profileStore,
+                  let index = profiles.firstIndex(where: { $0.id == revision.profile.id })
+            else {
+                throw ConfigurationControllerError.profileMissing
+            }
+            let sourceYAML = try profileStore.loadRevisionSource(
+                profileID: revision.profile.id,
+                revisionID: revision.id
+            )
+            var restoredProfile = revision.profile
+            restoredProfile.updatedAt = Date()
+            try validate(profile: restoredProfile, sourceYAML: sourceYAML)
+            try profileStore.saveProfile(restoredProfile, sourceYAML: sourceYAML)
+            profiles[index] = restoredProfile
+            revisions[restoredProfile.id] = try profileStore.loadRevisions(
+                profileID: restoredProfile.id
+            )
+            if selectedProfileID == restoredProfile.id {
+                try await compileSelected()
+            }
+            onSubscriptionScheduleChanged?()
+            lastError = nil
+        } catch {
+            lastError = error.localizedDescription
+        }
+    }
+
+    func preview(profileID: UUID, mergeYAML: String, script: String) async -> String? {
+        do {
+            guard let profileStore,
+                  let profile = profiles.first(where: { $0.id == profileID })
+            else {
+                throw ConfigurationControllerError.profileMissing
+            }
+            let sourceYAML = try profileStore.loadSource(profileID: profileID)
+            let compiled = try await Task.detached {
+                try ConfigurationCompiler().compile(
+                    sourceYAML: sourceYAML,
+                    profileName: profile.name,
+                    enhancements: [
+                        ConfigurationEnhancement(
+                            name: profile.name,
+                            mergeYAML: mergeYAML,
+                            script: script
+                        ),
+                    ]
+                )
+            }.value
+            let object = try JSONSerialization.jsonObject(with: compiled.canonicalJSON)
+            let prettyJSON = try JSONSerialization.data(
+                withJSONObject: object,
+                options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+            )
+            lastError = nil
+            return String(decoding: prettyJSON, as: UTF8.self)
+        } catch {
+            lastError = error.localizedDescription
+            return nil
         }
     }
 
@@ -206,6 +285,7 @@ final class ConfigurationController {
                 try subscriptionSecretStore?.deleteURL(profileID: profile.id)
             }
             profiles.removeAll { $0.id == profile.id }
+            revisions.removeValue(forKey: profile.id)
             if selectedProfileID == profile.id, let replacement = profiles.first {
                 await select(replacement)
             }
@@ -328,6 +408,9 @@ final class ConfigurationController {
                 enhancements: [enhancement]
             )
         }.value
+        let prepared = try await RuntimeConfigurationPreparer.prepare(
+            canonicalJSON: compiled.canonicalJSON
+        )
         let previousGeneration = try? runtimeStore.loadCurrent().manifest.generation
         let generation = UUID().uuidString.lowercased()
         _ = try await Task.detached {
@@ -336,9 +419,9 @@ final class ConfigurationController {
                 payloads: [
                     RuntimeBundlePayload(
                         relativePath: "canonical.json",
-                        data: compiled.canonicalJSON
+                        data: prepared.canonicalJSON
                     ),
-                ]
+                ] + prepared.resources
             )
         }.value
         do {

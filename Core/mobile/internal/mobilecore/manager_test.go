@@ -123,6 +123,58 @@ func TestDelayTestArguments(t *testing.T) {
 	}
 }
 
+func TestLocalFileProvidersLoadInsideRuntimeGeneration(t *testing.T) {
+	configDirectory := t.TempDir()
+	resourcesDirectory := filepath.Join(configDirectory, "resources")
+	if err := os.Mkdir(resourcesDirectory, 0o700); err != nil {
+		t.Fatalf("创建 Provider 资源目录：%v", err)
+	}
+	if err := os.WriteFile(
+		filepath.Join(resourcesDirectory, "proxy.yaml"),
+		[]byte("proxies: []\n"),
+		0o600,
+	); err != nil {
+		t.Fatalf("写入代理 Provider：%v", err)
+	}
+	if err := os.WriteFile(
+		filepath.Join(resourcesDirectory, "rules.yaml"),
+		[]byte("payload:\n  - example.com\n"),
+		0o600,
+	); err != nil {
+		t.Fatalf("写入规则 Provider：%v", err)
+	}
+	configPath := filepath.Join(configDirectory, "canonical.json")
+	configData := []byte(`{
+  "mode": "rule",
+  "log-level": "silent",
+  "proxy-providers": {
+    "nodes": {"type":"file","path":"./resources/proxy.yaml"}
+  },
+  "rule-providers": {
+    "privacy": {"type":"file","behavior":"domain","format":"yaml","path":"./resources/rules.yaml"}
+  },
+  "proxy-groups": [{"name":"节点选择","type":"select","use":["nodes"]}],
+  "rules": ["RULE-SET,privacy,DIRECT", "MATCH,DIRECT"],
+  "tun": {"enable": false, "stack": "system"}
+}`)
+	if err := os.WriteFile(configPath, configData, 0o600); err != nil {
+		t.Fatalf("写入 Provider 配置：%v", err)
+	}
+
+	manager := NewManager()
+	handle, err := manager.Create(configDirectory, configPath, 128*1_048_576, 100)
+	if err != nil {
+		t.Fatalf("加载本地 Provider 配置：%v", err)
+	}
+	defer manager.Destroy(handle)
+	if _, exists := manager.instance.parsedConfig.Providers["nodes"]; !exists {
+		t.Fatal("没有加载 generation 内的代理 Provider")
+	}
+	if _, exists := manager.instance.parsedConfig.RuleProviders["privacy"]; !exists {
+		t.Fatal("没有加载 generation 内的规则 Provider")
+	}
+}
+
 func writeTestConfig(t *testing.T) (string, string) {
 	t.Helper()
 	configDirectory := t.TempDir()

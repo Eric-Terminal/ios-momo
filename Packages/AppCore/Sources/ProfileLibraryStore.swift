@@ -66,6 +66,18 @@ public struct ConfigurationProfile: Codable, Equatable, Identifiable, Sendable {
     }
 }
 
+public struct ConfigurationProfileRevision: Codable, Equatable, Identifiable, Sendable {
+    public let id: UUID
+    public let createdAt: Date
+    public let profile: ConfigurationProfile
+
+    public init(id: UUID = UUID(), createdAt: Date = Date(), profile: ConfigurationProfile) {
+        self.id = id
+        self.createdAt = createdAt
+        self.profile = profile
+    }
+}
+
 public struct ProfileLibraryStore: Sendable {
     public static let indexFilename = "profiles.json"
 
@@ -90,6 +102,15 @@ public struct ProfileLibraryStore: Sendable {
         try FileManager.default.createDirectory(at: rootURL, withIntermediateDirectories: true)
         var profiles = try loadProfiles()
         if let index = profiles.firstIndex(where: { $0.id == profile.id }) {
+            let previousSource = try loadSource(profileID: profile.id)
+            if Self.shouldArchive(
+                previous: profiles[index],
+                previousSource: previousSource,
+                updated: profile,
+                updatedSource: sourceYAML
+            ) {
+                try archive(profile: profiles[index], sourceYAML: previousSource)
+            }
             profiles[index] = profile
         } else {
             profiles.append(profile)
@@ -116,10 +137,84 @@ public struct ProfileLibraryStore: Sendable {
         if FileManager.default.fileExists(atPath: sourceURL.path) {
             try FileManager.default.removeItem(at: sourceURL)
         }
+        let historyURL = historyURL(for: profileID)
+        if FileManager.default.fileExists(atPath: historyURL.path) {
+            try FileManager.default.removeItem(at: historyURL)
+        }
+    }
+
+    public func loadRevisions(profileID: UUID) throws -> [ConfigurationProfileRevision] {
+        let directoryURL = historyURL(for: profileID)
+        guard FileManager.default.fileExists(atPath: directoryURL.path) else { return [] }
+        return try FileManager.default.contentsOfDirectory(
+            at: directoryURL,
+            includingPropertiesForKeys: nil,
+            options: [.skipsHiddenFiles]
+        )
+        .filter { $0.pathExtension == "json" }
+        .map { try Self.makeDecoder().decode(ConfigurationProfileRevision.self, from: Data(contentsOf: $0)) }
+        .sorted { $0.createdAt > $1.createdAt }
+    }
+
+    public func loadRevisionSource(
+        profileID: UUID,
+        revisionID: UUID
+    ) throws -> String {
+        try String(
+            contentsOf: historyURL(for: profileID)
+                .appendingPathComponent("\(revisionID.uuidString.lowercased()).yaml"),
+            encoding: .utf8
+        )
     }
 
     private func sourceURL(for profileID: UUID) -> URL {
         rootURL.appendingPathComponent("\(profileID.uuidString.lowercased()).yaml")
+    }
+
+    private func historyURL(for profileID: UUID) -> URL {
+        rootURL
+            .appendingPathComponent("history", isDirectory: true)
+            .appendingPathComponent(profileID.uuidString.lowercased(), isDirectory: true)
+    }
+
+    private func archive(profile: ConfigurationProfile, sourceYAML: String) throws {
+        let revision = ConfigurationProfileRevision(profile: profile)
+        let directoryURL = historyURL(for: profile.id)
+        try FileManager.default.createDirectory(at: directoryURL, withIntermediateDirectories: true)
+        let basename = revision.id.uuidString.lowercased()
+        try Data(sourceYAML.utf8).write(
+            to: directoryURL.appendingPathComponent("\(basename).yaml"),
+            options: .atomic
+        )
+        try Self.makeEncoder().encode(revision).write(
+            to: directoryURL.appendingPathComponent("\(basename).json"),
+            options: .atomic
+        )
+
+        for expired in try loadRevisions(profileID: profile.id).dropFirst(10) {
+            let expiredBasename = expired.id.uuidString.lowercased()
+            for fileExtension in ["json", "yaml"] {
+                try FileManager.default.removeItem(
+                    at: directoryURL.appendingPathComponent(
+                        "\(expiredBasename).\(fileExtension)"
+                    )
+                )
+            }
+        }
+    }
+
+    private static func shouldArchive(
+        previous: ConfigurationProfile,
+        previousSource: String,
+        updated: ConfigurationProfile,
+        updatedSource: String
+    ) -> Bool {
+        previousSource != updatedSource
+            || previous.name != updated.name
+            || previous.sourceKind != updated.sourceKind
+            || previous.mergeYAML != updated.mergeYAML
+            || previous.script != updated.script
+            || previous.refreshIntervalMinutes != updated.refreshIntervalMinutes
     }
 
     private static func makeEncoder() -> JSONEncoder {

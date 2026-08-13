@@ -87,3 +87,19 @@ func rejectInvalidScriptResult() {
         )
     }
 }
+
+@Test("Script 无限循环会被 JavaScriptCore 硬时限终止")
+func terminateInfiniteScript() {
+    #expect(throws: ConfigurationCompilerError.self) {
+        try ConfigurationCompiler().compile(
+            sourceYAML: "rules: [MATCH,DIRECT]",
+            profileName: "超时脚本",
+            enhancements: [
+                ConfigurationEnhancement(
+                    name: "Script",
+                    script: "function main(config) { while (true) {} }"
+                ),
+            ]
+        )
+    }
+}

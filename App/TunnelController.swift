@@ -1,8 +1,8 @@
-import AppCore
 import Foundation
 import MihomoKit
 import NetworkExtension
 import Observation
+import RuntimeCore
 import TunnelCore
 
 @MainActor

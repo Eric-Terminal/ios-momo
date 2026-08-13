@@ -11,6 +11,7 @@ let package = Package(
     ],
     products: [
         .library(name: "AppCore", targets: ["AppCore"]),
+        .library(name: "RuntimeCore", targets: ["RuntimeCore"]),
         .library(name: "TunnelCore", targets: ["TunnelCore"]),
         .library(name: "MihomoKit", targets: ["MihomoKit"]),
     ],
@@ -19,26 +20,43 @@ let package = Package(
     ],
     targets: [
         .target(
+            name: "RuntimeCore",
+            path: "Packages/RuntimeCore/Sources"
+        ),
+        .target(
+            name: "JavaScriptCoreLimit",
+            path: "Packages/JavaScriptCoreLimit",
+            publicHeadersPath: "include",
+            linkerSettings: [.linkedFramework("JavaScriptCore")]
+        ),
+        .target(
             name: "AppCore",
             dependencies: [
+                "JavaScriptCoreLimit",
+                "RuntimeCore",
                 .product(name: "Yams", package: "Yams"),
             ],
             path: "Packages/AppCore/Sources"
         ),
         .target(
             name: "TunnelCore",
-            dependencies: ["AppCore"],
+            dependencies: ["RuntimeCore"],
             path: "Packages/TunnelCore/Sources"
         ),
         .target(
             name: "MihomoKit",
-            dependencies: ["AppCore"],
+            dependencies: ["RuntimeCore"],
             path: "Packages/MihomoKit/Sources"
         ),
         .testTarget(
             name: "AppCoreTests",
-            dependencies: ["AppCore"],
+            dependencies: ["AppCore", "RuntimeCore"],
             path: "Tests/AppCoreTests"
+        ),
+        .testTarget(
+            name: "RuntimeCoreTests",
+            dependencies: ["RuntimeCore"],
+            path: "Tests/RuntimeCoreTests"
         ),
         .testTarget(
             name: "TunnelCoreTests",

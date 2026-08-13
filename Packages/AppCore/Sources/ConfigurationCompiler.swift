@@ -1,5 +1,6 @@
 import Foundation
 import JavaScriptCore
+import JavaScriptCoreLimit
 import Yams
 
 public struct ConfigurationEnhancement: Equatable, Sendable {
@@ -37,6 +38,7 @@ public struct CompiledConfiguration: Sendable {
 public struct ConfigurationCompiler: Sendable {
     public static let maximumConfigurationBytes = 10 * 1_048_576
     public static let maximumEnhancementBytes = 1 * 1_048_576
+    public static let maximumScriptExecutionSeconds = 5.0
 
     public init() {}
 
@@ -220,7 +222,21 @@ public struct ConfigurationCompiler: Sendable {
         const __vergeResult = main(\(inputJSON), \(profileNameLiteral));
         JSON.stringify({ result: __vergeResult, logs: __vergeLogs });
         """
-        let value = context.evaluateScript(source)
+        var didTimeOut = false
+        let value = withUnsafeMutablePointer(to: &didTimeOut) { timeoutPointer in
+            cv_set_js_execution_time_limit(
+                context.jsGlobalContextRef,
+                Self.maximumScriptExecutionSeconds,
+                timeoutPointer
+            )
+            defer { cv_clear_js_execution_time_limit(context.jsGlobalContextRef) }
+            return context.evaluateScript(source)
+        }
+        if didTimeOut {
+            throw ConfigurationCompilerError.script(
+                "执行超过 \(Int(Self.maximumScriptExecutionSeconds)) 秒，已终止。"
+            )
+        }
         if let exceptionMessage {
             throw ConfigurationCompilerError.script(exceptionMessage)
         }

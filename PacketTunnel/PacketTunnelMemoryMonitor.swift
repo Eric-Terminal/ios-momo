@@ -1,7 +1,7 @@
-import AppCore
 import Dispatch
 import Foundation
 import MihomoKit
+import RuntimeCore
 import TunnelCore
 
 final class PacketTunnelMemoryMonitor: @unchecked Sendable {

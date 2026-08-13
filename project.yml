@@ -29,6 +29,8 @@ targets:
       - package: WorkspaceModules
         product: AppCore
       - package: WorkspaceModules
+        product: RuntimeCore
+      - package: WorkspaceModules
         product: TunnelCore
       - package: WorkspaceModules
         product: MihomoKit
@@ -65,7 +67,7 @@ targets:
         embed: false
       - sdk: libresolv.tbd
       - package: WorkspaceModules
-        product: AppCore
+        product: RuntimeCore
       - package: WorkspaceModules
         product: TunnelCore
       - package: WorkspaceModules

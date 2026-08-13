@@ -1,4 +1,4 @@
-import AppCore
+import RuntimeCore
 import Testing
 
 @Test("System 是默认的低内存协议栈")

@@ -1,7 +1,7 @@
-import AppCore
 import Foundation
 import MihomoCore
 import MihomoKit
+import RuntimeCore
 
 final class NativeMihomoBackend: MihomoCoreBackend, @unchecked Sendable {
     private static let errorBufferCapacity = 4_096

@@ -642,6 +642,8 @@ func (m *Manager) CopyJSON(handle uint64, section JSONSection, offset int, limit
 			return json.Marshal(map[string]any{
 				"enabled": false, "pressureLevel": 0, "activeSessions": 0,
 				"capturedSessions": 0, "bodyCaptureEnabled": false,
+				"rewriteEnabled": false, "rewriteGroups": 0,
+				"rewriteRules": 0, "rewriteBodyEnabled": false,
 			})
 		}
 		return current.inspector.StatusJSON()

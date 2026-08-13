@@ -31,17 +31,17 @@ import (
 func TestPolicyMatchesOnlyExplicitlyIncludedDomains(t *testing.T) {
 	policy := Policy{
 		Enabled:         true,
-		IncludedDomains: []string{"*.example.com", ".example.org"},
+		IncludedDomains: []string{"*.example.com", ".example.org", "*google.com", "api?.example.net"},
 		ExcludedDomains: []string{"private.example.com"},
 	}
 	policy.normalize()
 
-	for _, host := range []string{"api.example.com", "example.org", "www.example.org"} {
+	for _, host := range []string{"api.example.com", "example.org", "www.example.org", "mail.google.com", "api1.example.net"} {
 		if !policy.Matches(host) {
 			t.Fatalf("预期 %q 命中解密范围", host)
 		}
 	}
-	for _, host := range []string{"example.com", "private.example.com", "unrelated.test"} {
+	for _, host := range []string{"example.com", "private.example.com", "api12.example.net", "unrelated.test"} {
 		if policy.Matches(host) {
 			t.Fatalf("预期 %q 绕过解密", host)
 		}

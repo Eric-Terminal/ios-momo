@@ -35,6 +35,9 @@ type Session struct {
 	ResponseBodyFile      string              `json:"responseBodyFile,omitempty"`
 	RequestBodyTruncated  bool                `json:"requestBodyTruncated"`
 	ResponseBodyTruncated bool                `json:"responseBodyTruncated"`
+	RewriteRules          []string            `json:"rewriteRules,omitempty"`
+	RewriteNotes          []string            `json:"rewriteNotes,omitempty"`
+	RewriteError          string              `json:"rewriteError,omitempty"`
 }
 
 type SessionsPage struct {

@@ -11,11 +11,12 @@ import (
 	"io"
 	"net"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 )
 
-const maximumConfigurationBytes = 128 * 1024
+const maximumConfigurationBytes = 2 * 1024 * 1024
 
 type Policy struct {
 	Enabled             bool     `json:"enabled"`
@@ -28,10 +29,11 @@ type Policy struct {
 }
 
 type RuntimeConfiguration struct {
-	Policy           Policy `json:"policy"`
-	CACertificateDER []byte `json:"caCertificateDER"`
-	CAPrivateKeyDER  []byte `json:"caPrivateKeyDER"`
-	StorageDirectory string `json:"storageDirectory"`
+	Policy           Policy               `json:"policy"`
+	Rewrite          RewriteConfiguration `json:"rewrite"`
+	CACertificateDER []byte               `json:"caCertificateDER"`
+	CAPrivateKeyDER  []byte               `json:"caPrivateKeyDER"`
+	StorageDirectory string               `json:"storageDirectory"`
 }
 
 func parseConfiguration(data []byte) (RuntimeConfiguration, *x509.Certificate, *ecdsa.PrivateKey, error) {
@@ -48,13 +50,14 @@ func parseConfiguration(data []byte) (RuntimeConfiguration, *x509.Certificate, *
 		return RuntimeConfiguration{}, nil, nil, errors.New("HTTPS 解密配置包含多余内容")
 	}
 	configuration.Policy.normalize()
+	configuration.Rewrite.normalize()
 	if !filepath.IsAbs(configuration.StorageDirectory) {
 		return RuntimeConfiguration{}, nil, nil, errors.New("HTTPS 解密会话目录必须是绝对路径")
 	}
 	if err := os.MkdirAll(configuration.StorageDirectory, 0o700); err != nil {
 		return RuntimeConfiguration{}, nil, nil, fmt.Errorf("创建 HTTPS 解密会话目录：%w", err)
 	}
-	if !configuration.Policy.Enabled {
+	if !configuration.Policy.Enabled && !configuration.Rewrite.requiresCertificateAuthority() {
 		return configuration, nil, nil, nil
 	}
 	certificate, err := x509.ParseCertificate(configuration.CACertificateDER)
@@ -137,6 +140,9 @@ func matchDomain(host string, pattern string) bool {
 	switch {
 	case pattern == "*":
 		return true
+	case strings.ContainsAny(pattern, "*?"):
+		matched, err := path.Match(pattern, host)
+		return err == nil && matched
 	case strings.HasPrefix(pattern, "*."):
 		return strings.HasSuffix(host, pattern[1:]) && host != pattern[2:]
 	case strings.HasPrefix(pattern, "."):

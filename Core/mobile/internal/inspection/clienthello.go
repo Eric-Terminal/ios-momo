@@ -15,6 +15,14 @@ type replayConn struct {
 	replay []byte
 }
 
+type detectedProtocol uint8
+
+const (
+	protocolUnknown detectedProtocol = iota
+	protocolTLS
+	protocolHTTP
+)
+
 func (c *replayConn) Read(buffer []byte) (int, error) {
 	if len(c.replay) > 0 {
 		count := copy(buffer, c.replay)
@@ -22,6 +30,34 @@ func (c *replayConn) Read(buffer []byte) (int, error) {
 		return count, nil
 	}
 	return c.Conn.Read(buffer)
+}
+
+func probeProtocol(connection net.Conn) (detectedProtocol, net.Conn) {
+	_ = connection.SetReadDeadline(time.Now().Add(750 * time.Millisecond))
+	defer connection.SetReadDeadline(time.Time{})
+	prefix := make([]byte, 16)
+	count, _ := io.ReadAtLeast(connection, prefix, 4)
+	prefix = prefix[:count]
+	replayed := &replayConn{Conn: connection, replay: prefix}
+	if len(prefix) > 0 && prefix[0] == 22 {
+		return protocolTLS, replayed
+	}
+	if looksLikeHTTPRequest(prefix) {
+		return protocolHTTP, replayed
+	}
+	return protocolUnknown, replayed
+}
+
+func looksLikeHTTPRequest(prefix []byte) bool {
+	for _, method := range []string{
+		"GET ", "POST ", "PUT ", "PATCH ", "DELETE ", "HEAD ",
+		"OPTIONS ", "CONNECT ", "TRACE ",
+	} {
+		if len(prefix) >= len(method) && string(prefix[:len(method)]) == method {
+			return true
+		}
+	}
+	return false
 }
 
 func captureClientHello(connection net.Conn) (string, net.Conn) {

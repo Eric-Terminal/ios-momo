@@ -40,12 +40,14 @@ type Engine struct {
 	policy         Policy
 	authority      *certificateAuthority
 	store          *sessionStore
+	rewriter       *compiledRewriteEngine
 	transport      *http.Transport
 	pressure       atomic.Int32
 	active         atomic.Int64
 	captured       atomic.Int64
 	quicMutex      sync.Mutex
 	quicLogTimes   map[string]time.Time
+	rewriteError   string
 }
 
 func New(data []byte, upstream C.Tunnel) (*Engine, error) {
@@ -72,7 +74,13 @@ func New(data []byte, upstream C.Tunnel) (*Engine, error) {
 		store:          store,
 		quicLogTimes:   make(map[string]time.Time),
 	}
-	if configuration.Policy.Enabled {
+	engine.rewriter, err = newCompiledRewriteEngine(configuration.Rewrite)
+	if err != nil {
+		engine.rewriteError = sanitizeError(err)
+		engine.rewriter, _ = newCompiledRewriteEngine(RewriteConfiguration{})
+		log.Warnln("[Inspection] 重写配置已停用：%s", engine.rewriteError)
+	}
+	if certificate != nil && privateKey != nil {
 		engine.authority, err = newCertificateAuthority(certificate, privateKey)
 		if err != nil {
 			return nil, fmt.Errorf("初始化 HTTPS 解密签发器：%w", err)
@@ -82,6 +90,7 @@ func New(data []byte, upstream C.Tunnel) (*Engine, error) {
 		Proxy:                 nil,
 		DialContext:           engine.dialViaTunnel,
 		ForceAttemptHTTP2:     true,
+		DisableCompression:    true,
 		MaxIdleConns:          8,
 		MaxIdleConnsPerHost:   2,
 		MaxConnsPerHost:       8,
@@ -97,23 +106,41 @@ func New(data []byte, upstream C.Tunnel) (*Engine, error) {
 	return engine, nil
 }
 
-func (e *Engine) Enabled() bool { return e.policy.Enabled }
+func (e *Engine) Enabled() bool { return e.policy.Enabled || e.rewriter.Enabled() }
 
 func (e *Engine) HandleTCPConn(connection net.Conn, metadata *C.Metadata) {
-	host, replayedConnection := captureClientHello(connection)
-	if host == "" {
-		host = normalizeHost(metadata.RuleHost())
-	}
-	if e.authority == nil || e.pressure.Load() >= int32(PressureEmergency) || !e.policy.Matches(host) {
+	protocol, replayedConnection := probeProtocol(connection)
+	if e.pressure.Load() >= int32(PressureEmergency) {
 		e.upstream.HandleTCPConn(replayedConnection, metadata)
 		return
 	}
-	e.serveTLS(replayedConnection, metadata, host)
+	switch protocol {
+	case protocolTLS:
+		host, replayedTLS := captureClientHello(replayedConnection)
+		if host == "" {
+			host = normalizeHost(metadata.RuleHost())
+		}
+		if e.authority == nil || (!e.policy.Matches(host) && !e.rewriter.MatchesTLSHost(host)) {
+			e.upstream.HandleTCPConn(replayedTLS, metadata)
+			return
+		}
+		e.serveTLS(replayedTLS, metadata, host)
+	case protocolHTTP:
+		if e.rewriter.Enabled() {
+			e.serveHTTP(replayedConnection, metadata)
+			return
+		}
+		e.upstream.HandleTCPConn(replayedConnection, metadata)
+	default:
+		e.upstream.HandleTCPConn(replayedConnection, metadata)
+	}
 }
 
 func (e *Engine) HandleUDPPacket(packet C.UDPPacket, metadata *C.Metadata) {
 	host := normalizeHost(metadata.RuleHost())
-	if e.policy.BlockQUIC && metadata.DstPort == 443 && e.policy.Matches(host) && e.pressure.Load() < int32(PressureEmergency) {
+	if e.policy.BlockQUIC && metadata.DstPort == 443 &&
+		(e.policy.Matches(host) || e.rewriter.MatchesTLSHost(host)) &&
+		e.pressure.Load() < int32(PressureEmergency) {
 		packet.Drop()
 		e.logQUICBlock(host)
 		return
@@ -150,7 +177,7 @@ func (e *Engine) serveTLS(connection net.Conn, metadata *C.Metadata, host string
 		return
 	}
 	handler := http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-		e.handleRequest(writer, request, metadata.Clone(), host)
+		e.handleRequest(writer, request, metadata.Clone(), "https", host)
 	})
 	if server.ConnectionState().NegotiatedProtocol == "h2" {
 		(&http2.Server{MaxConcurrentStreams: 32}).ServeConn(
@@ -172,26 +199,46 @@ func (e *Engine) serveTLS(connection net.Conn, metadata *C.Metadata, host string
 	}
 }
 
+func (e *Engine) serveHTTP(connection net.Conn, metadata *C.Metadata) {
+	defer connection.Close()
+	e.active.Add(1)
+	defer e.active.Add(-1)
+	handler := http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		e.handleRequest(writer, request, metadata.Clone(), "http", "")
+	})
+	listener := newSingleConnectionListener(connection)
+	server := &http.Server{
+		Handler: handler, ReadHeaderTimeout: 10 * time.Second,
+		IdleTimeout: 30 * time.Second, MaxHeaderBytes: 64 * 1024,
+	}
+	serveError := server.Serve(listener)
+	if serveError != nil && !errors.Is(serveError, http.ErrServerClosed) && !errors.Is(serveError, errSingleConnectionConsumed) {
+		log.Debugln("[Inspection] 明文 HTTP 会话结束：%s", serveError)
+	}
+}
+
 func (e *Engine) handleRequest(
 	writer http.ResponseWriter,
 	request *http.Request,
 	metadata *C.Metadata,
+	scheme string,
 	tlsHost string,
 ) {
 	startedAt := time.Now()
+	trace := rewriteTrace{}
 	session := Session{
 		ID:        newSessionID(),
 		StartedAt: startedAt,
 		Method:    request.Method,
-		Scheme:    "https",
+		Scheme:    scheme,
 		Host:      tlsHost,
 		Path:      request.URL.RequestURI(),
 		Protocol:  request.Proto,
 	}
-	if e.pressure.Load() < int32(PressureEmergency) {
-		session.RequestHeaders = redactedHeaders(request.Header)
-	}
 	defer func() {
+		session.RewriteRules = trace.Rules
+		session.RewriteNotes = trace.Notes
+		session.RewriteError = trace.Error
 		session.CompletedAt = time.Now()
 		session.DurationMilliseconds = session.CompletedAt.Sub(startedAt).Milliseconds()
 		if err := e.store.Append(session); err != nil {
@@ -205,7 +252,7 @@ func (e *Engine) handleRequest(
 	if requestHost == "" {
 		requestHost = tlsHost
 	}
-	if requestHost != tlsHost {
+	if tlsHost != "" && requestHost != tlsHost {
 		status := http.StatusMisdirectedRequest
 		session.StatusCode = &status
 		session.Error = "请求 Host 与 TLS SNI 不一致"
@@ -213,27 +260,83 @@ func (e *Engine) handleRequest(
 		return
 	}
 
+	request.URL.Scheme = scheme
+	if request.URL.Host == "" {
+		request.URL.Host = request.Host
+	}
+	request.RequestURI = ""
+
+	var localResponse *rewriteLocalResponse
+	if e.rewriter.Enabled() {
+		localResponse = e.rewriter.applyURL(request, &trace)
+		if localResponse == nil {
+			e.rewriter.applyHeaders(
+				rewriteRequestHeader, request.URL.String(), request.Header, request, &trace,
+			)
+			localResponse = e.rewriter.mockResponse(request.URL.String(), &trace)
+		}
+		if localResponse == nil && e.pressure.Load() < int32(PressureCleanup) {
+			requestPlan := e.rewriter.planBody(
+				rewriteRequestBody, rewriteRequestScript, request.URL.String(),
+			)
+			bodyEligible, bodyReason := rewriteBodyEligible(request.Header)
+			var buffered bufferedRewriteBody
+			if requestPlan.limit > 0 && bodyEligible {
+				buffered = e.rewriter.bufferRequestBody(request, requestPlan.limit, &trace)
+				defer buffered.release()
+			} else if requestPlan.limit > 0 && bodyReason != "" {
+				trace.note(bodyReason)
+			}
+			body := buffered.data
+			if buffered.available {
+				body = e.rewriter.applyBodyRules(requestPlan.rules, body, &trace)
+			}
+			if requestPlan.script != nil {
+				if requestPlan.script.rule.RequiresBody && !buffered.available {
+					trace.note(requestPlan.script.rule.Name + ": 正文不可用，已跳过脚本")
+				} else {
+					body, localResponse = e.rewriter.runRequestScript(
+						requestPlan.script, request, body, buffered.available,
+						session.ID, &trace,
+					)
+				}
+			}
+			if buffered.available {
+				setRequestBody(request, body)
+			}
+		}
+	}
+	session.Host = normalizeHost(request.URL.Host)
+	session.Path = request.URL.RequestURI()
+	if e.pressure.Load() < int32(PressureEmergency) {
+		session.RequestHeaders = redactedHeaders(request.Header)
+	}
+
 	var requestCapture *bodyCapture
 	if e.bodyCaptureAllowed() {
 		requestCapture, _ = e.store.NewBodyCapture(session.ID, "request", e.policy.MaximumBodyBytes)
 	}
+	var requestCaptureWriter io.Writer
+	if requestCapture != nil {
+		requestCaptureWriter = requestCapture
+	}
 	if request.Body != nil {
 		request.Body = &observedReadCloser{
 			ReadCloser: request.Body,
-			capture:    requestCapture,
+			capture:    requestCaptureWriter,
 			count:      &session.RequestBytes,
 		}
 	}
-	request.URL.Scheme = "https"
-	request.URL.Host = request.Host
-	if request.URL.Host == "" {
-		request.URL.Host = tlsHost
-	}
-	request.RequestURI = ""
 	preserveProtocolUpgrade(request.Header)
 	request = request.WithContext(context.WithValue(request.Context(), metadataContextKey{}, metadata))
 
-	response, err := e.transport.RoundTrip(request)
+	var response *http.Response
+	var err error
+	if localResponse != nil {
+		response = makeRewriteHTTPResponse(localResponse, request)
+	} else {
+		response, err = e.transport.RoundTrip(request)
+	}
 	if requestCapture != nil {
 		session.RequestBodyFile, session.RequestBodyTruncated = requestCapture.Close()
 	}
@@ -243,6 +346,44 @@ func (e *Engine) handleRequest(
 		return
 	}
 	defer response.Body.Close()
+	requestURL := request.URL.String()
+	if e.rewriter.Enabled() {
+		e.rewriter.applyHeaders(
+			rewriteResponseHeader, requestURL, response.Header, nil, &trace,
+		)
+	}
+
+	if response.StatusCode != http.StatusSwitchingProtocols &&
+		e.rewriter.Enabled() && e.pressure.Load() < int32(PressureCleanup) {
+		responsePlan := e.rewriter.planBody(
+			rewriteResponseBody, rewriteResponseScript, requestURL,
+		)
+		bodyEligible, bodyReason := rewriteBodyEligible(response.Header)
+		var buffered bufferedRewriteBody
+		if responsePlan.limit > 0 && bodyEligible {
+			buffered = e.rewriter.bufferResponseBody(response, responsePlan.limit, &trace)
+			defer buffered.release()
+		} else if responsePlan.limit > 0 && bodyReason != "" {
+			trace.note(bodyReason)
+		}
+		body := buffered.data
+		if buffered.available {
+			body = e.rewriter.applyBodyRules(responsePlan.rules, body, &trace)
+		}
+		if responsePlan.script != nil {
+			if responsePlan.script.rule.RequiresBody && !buffered.available {
+				trace.note(responsePlan.script.rule.Name + ": 正文不可用，已跳过脚本")
+			} else {
+				body = e.rewriter.runResponseScript(
+					responsePlan.script, request, response, body, buffered.available,
+					session.ID, &trace,
+				)
+			}
+		}
+		if buffered.available {
+			setResponseBody(response, body)
+		}
+	}
 	status := response.StatusCode
 	session.StatusCode = &status
 	if e.pressure.Load() < int32(PressureEmergency) {
@@ -282,6 +423,23 @@ func (e *Engine) handleRequest(
 	if responseCapture != nil {
 		session.ResponseBodyFile, session.ResponseBodyTruncated = responseCapture.Close()
 	}
+}
+
+func makeRewriteHTTPResponse(local *rewriteLocalResponse, request *http.Request) *http.Response {
+	headers := local.Headers
+	if headers == nil {
+		headers = make(http.Header)
+	}
+	body := append([]byte(nil), local.Body...)
+	response := &http.Response{
+		StatusCode: local.StatusCode,
+		Status:     fmt.Sprintf("%d %s", local.StatusCode, http.StatusText(local.StatusCode)),
+		Header:     headers.Clone(),
+		Body:       newBufferedRequestBody(body),
+		Request:    request,
+	}
+	setResponseBody(response, body)
+	return response
 }
 
 func (e *Engine) handleProtocolSwitch(writer http.ResponseWriter, response *http.Response, session *Session) {
@@ -390,12 +548,25 @@ func (e *Engine) SessionsJSON(offset int, limit int) ([]byte, error) {
 }
 
 func (e *Engine) StatusJSON() ([]byte, error) {
+	rewriteGroups := 0
+	rewriteRules := 0
+	if e.rewriter != nil {
+		rewriteGroups = e.rewriter.groupCount
+		rewriteRules = e.rewriter.ruleCount
+	}
 	status := map[string]any{
 		"enabled":            e.policy.Enabled,
 		"pressureLevel":      e.pressure.Load(),
 		"activeSessions":     e.active.Load(),
 		"capturedSessions":   e.captured.Load(),
 		"bodyCaptureEnabled": e.bodyCaptureAllowed(),
+		"rewriteEnabled":     e.rewriter.Enabled(),
+		"rewriteGroups":      rewriteGroups,
+		"rewriteRules":       rewriteRules,
+		"rewriteBodyEnabled": e.rewriter.Enabled() && e.pressure.Load() < int32(PressureCleanup),
+	}
+	if e.rewriteError != "" {
+		status["rewriteError"] = e.rewriteError
 	}
 	return json.Marshal(status)
 }

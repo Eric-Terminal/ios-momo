@@ -14,6 +14,7 @@ final class TunnelController {
         case disconnected
         case connecting
         case connected
+        case reasserting
         case disconnecting
         case invalid
 
@@ -24,6 +25,7 @@ final class TunnelController {
             case .disconnected: "未连接"
             case .connecting: "正在连接"
             case .connected: "已连接"
+            case .reasserting: "正在恢复"
             case .disconnecting: "正在断开"
             case .invalid: "配置异常"
             }
@@ -45,13 +47,17 @@ final class TunnelController {
     private(set) var logs = MihomoLogsPage(total: 0, offset: 0, logs: [])
     private(set) var testingProxyKeys: Set<String> = []
     private(set) var testingProxyGroupNames: Set<String> = []
+    private(set) var isOnDemandEnabled = false
     private var manager: NETunnelProviderManager?
     private var statusObserver: NSObjectProtocol?
+    private var connectionWatchdog: Task<Void, Never>?
+    private var expectsDisconnect = false
 
     func reload() async {
         do {
             let managers = try await NETunnelProviderManager.loadAllFromPreferences()
             manager = managers.first(where: isManagedTunnel)
+            isOnDemandEnabled = manager?.isOnDemandEnabled == true
             observeStatusChanges()
             updateStatus()
             lastError = nil
@@ -61,7 +67,7 @@ final class TunnelController {
         }
     }
 
-    func installConfiguration() async {
+    func installConfiguration(stack: ProxyStack = .system) async {
         do {
             let manager = self.manager ?? NETunnelProviderManager()
             let tunnelProtocol = NETunnelProviderProtocol()
@@ -71,6 +77,7 @@ final class TunnelController {
             tunnelProtocol.serverAddress = "Clash Verge iOS"
             tunnelProtocol.providerConfiguration = [
                 "appGroupIdentifier": try requiredInfoValue(forKey: "AppGroupIdentifier"),
+                "stack": stack.rawValue,
             ]
 
             manager.localizedDescription = "Clash Verge iOS"
@@ -80,6 +87,7 @@ final class TunnelController {
             try await manager.loadFromPreferences()
 
             self.manager = manager
+            isOnDemandEnabled = manager.isOnDemandEnabled
             observeStatusChanges()
             updateStatus()
             lastError = nil
@@ -90,6 +98,9 @@ final class TunnelController {
     }
 
     func disconnect() {
+        expectsDisconnect = true
+        connectionWatchdog?.cancel()
+        connectionWatchdog = nil
         manager?.connection.stopVPNTunnel()
     }
 
@@ -100,14 +111,66 @@ final class TunnelController {
             return
         }
         do {
+            expectsDisconnect = false
             try manager.connection.startVPNTunnel(options: [
                 "generation": generation as NSString,
                 "stack": stack.rawValue as NSString,
             ])
-            updateStatus()
+            status = .connecting
+            beginConnectionWatchdog()
             lastError = nil
         } catch {
             status = .invalid
+            lastError = error.localizedDescription
+        }
+    }
+
+    func restart(generation: String, stack: ProxyStack) async {
+        guard let manager else {
+            status = .unavailable
+            lastError = "请先安装 VPN 配置。"
+            return
+        }
+        expectsDisconnect = true
+        connectionWatchdog?.cancel()
+        connectionWatchdog = nil
+        manager.connection.stopVPNTunnel()
+        for _ in 0 ..< 40 {
+            if manager.connection.status == .disconnected {
+                updateStatus()
+                connect(generation: generation, stack: stack)
+                return
+            }
+            try? await Task.sleep(for: .milliseconds(250))
+        }
+        lastError = "等待系统断开 VPN 超时，未执行重新连接。"
+    }
+
+    func setOnDemandEnabled(_ enabled: Bool, stack: ProxyStack) async {
+        do {
+            guard let manager else {
+                throw ProductConfigurationError.providerSessionUnavailable
+            }
+            try updateProviderStack(stack, manager: manager)
+            manager.onDemandRules = enabled ? [NEOnDemandRuleConnect()] : []
+            manager.isOnDemandEnabled = enabled
+            try await manager.saveToPreferences()
+            try await manager.loadFromPreferences()
+            isOnDemandEnabled = manager.isOnDemandEnabled
+            lastError = nil
+        } catch {
+            lastError = error.localizedDescription
+        }
+    }
+
+    func updateDefaultStack(_ stack: ProxyStack) async {
+        do {
+            guard let manager else { return }
+            try updateProviderStack(stack, manager: manager)
+            try await manager.saveToPreferences()
+            try await manager.loadFromPreferences()
+            lastError = nil
+        } catch {
             lastError = error.localizedDescription
         }
     }
@@ -247,7 +310,7 @@ final class TunnelController {
     }
 
     func reloadConfiguration(generation: String) async throws {
-        guard status == .connected else { return }
+        guard status == .connected || status == .reasserting else { return }
         let response = try await send(
             TunnelMessageRequest(command: .reload, generation: generation)
         )
@@ -299,13 +362,61 @@ final class TunnelController {
             status = .unavailable
             return
         }
-        switch manager.connection.status {
+        let previousStatus = status
+        let connectionStatus = manager.connection.status
+        switch connectionStatus {
         case .invalid: status = .invalid
         case .disconnected: status = .disconnected
-        case .connecting, .reasserting: status = .connecting
+        case .connecting: status = .connecting
         case .connected: status = .connected
+        case .reasserting: status = .reasserting
         case .disconnecting: status = .disconnecting
         @unknown default: status = .invalid
+        }
+        if connectionStatus != .connecting {
+            connectionWatchdog?.cancel()
+            connectionWatchdog = nil
+        }
+        if connectionStatus == .disconnected {
+            let shouldFetchError = !expectsDisconnect
+                && [.connecting, .connected, .reasserting].contains(previousStatus)
+            expectsDisconnect = false
+            if shouldFetchError {
+                fetchLastDisconnectError(from: manager.connection)
+            }
+        }
+    }
+
+    private func updateProviderStack(
+        _ stack: ProxyStack,
+        manager: NETunnelProviderManager
+    ) throws {
+        guard let tunnelProtocol = manager.protocolConfiguration as? NETunnelProviderProtocol else {
+            throw ProductConfigurationError.providerConfigurationUnavailable
+        }
+        var configuration = tunnelProtocol.providerConfiguration ?? [:]
+        configuration["stack"] = stack.rawValue
+        tunnelProtocol.providerConfiguration = configuration
+        manager.protocolConfiguration = tunnelProtocol
+    }
+
+    private func beginConnectionWatchdog() {
+        connectionWatchdog?.cancel()
+        connectionWatchdog = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(30))
+            guard !Task.isCancelled, let self, status == .connecting else { return }
+            expectsDisconnect = true
+            manager?.connection.stopVPNTunnel()
+            lastError = "VPN 在 30 秒内没有完成启动，已停止本次连接。"
+        }
+    }
+
+    private func fetchLastDisconnectError(from connection: NEVPNConnection) {
+        connection.fetchLastDisconnectError { [weak self] error in
+            guard let error else { return }
+            Task { @MainActor in
+                self?.lastError = error.localizedDescription
+            }
         }
     }
 
@@ -350,6 +461,7 @@ final class TunnelController {
         let message = try JSONEncoder().encode(request)
         return try await withCheckedThrowingContinuation { continuation in
             let continuation = ProviderMessageContinuation(continuation)
+            continuation.scheduleTimeout()
             do {
                 try session.sendProviderMessage(message) { response in
                     if let response {
@@ -371,7 +483,9 @@ private enum ProductConfigurationError: LocalizedError {
     case missingInfoValue(String)
     case emptyProviderResponse
     case providerMessage(String)
+    case providerMessageTimedOut
     case providerSessionUnavailable
+    case providerConfigurationUnavailable
 
     var errorDescription: String? {
         switch self {
@@ -381,8 +495,12 @@ private enum ProductConfigurationError: LocalizedError {
             "Packet Tunnel 没有返回控制消息。"
         case let .providerMessage(message):
             message
+        case .providerMessageTimedOut:
+            "Packet Tunnel 控制消息在 10 秒内没有返回。"
         case .providerSessionUnavailable:
             "当前 VPN 连接不是 Packet Tunnel 会话。"
+        case .providerConfigurationUnavailable:
+            "当前 VPN 配置不是 Packet Tunnel 配置。"
         }
     }
 }
@@ -390,22 +508,38 @@ private enum ProductConfigurationError: LocalizedError {
 private final class ProviderMessageContinuation: @unchecked Sendable {
     private let lock = NSLock()
     private var continuation: CheckedContinuation<Data, Error>?
+    private var timeoutTask: Task<Void, Never>?
 
     init(_ continuation: CheckedContinuation<Data, Error>) {
         self.continuation = continuation
     }
 
-    func resume(returning data: Data) {
-        lock.withLock {
-            continuation?.resume(returning: data)
-            continuation = nil
+    func scheduleTimeout() {
+        timeoutTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(10))
+            guard !Task.isCancelled else { return }
+            self?.resume(throwing: ProductConfigurationError.providerMessageTimedOut)
         }
     }
 
+    func resume(returning data: Data) {
+        let resources = takeResources()
+        resources.1?.cancel()
+        resources.0?.resume(returning: data)
+    }
+
     func resume(throwing error: Error) {
+        let resources = takeResources()
+        resources.1?.cancel()
+        resources.0?.resume(throwing: error)
+    }
+
+    private func takeResources() -> (CheckedContinuation<Data, Error>?, Task<Void, Never>?) {
         lock.withLock {
-            continuation?.resume(throwing: error)
+            let resources = (continuation, timeoutTask)
             continuation = nil
+            timeoutTask = nil
+            return resources
         }
     }
 }

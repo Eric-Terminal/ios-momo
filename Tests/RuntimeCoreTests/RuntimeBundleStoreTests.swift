@@ -98,6 +98,36 @@ func activatePreviousRuntimeBundle() throws {
     }
 }
 
+@Test("旧 schema 的运行包会触发主进程重新编译")
+func rejectLegacyRuntimeBundleSchema() throws {
+    try withTemporaryDirectory { rootURL in
+        let generation = "legacy-generation"
+        let directoryURL = rootURL.appendingPathComponent(generation, isDirectory: true)
+        try FileManager.default.createDirectory(
+            at: directoryURL,
+            withIntermediateDirectories: true
+        )
+        let manifest = RuntimeBundleManifest(
+            schemaVersion: 1,
+            generation: generation,
+            createdAt: Date(timeIntervalSince1970: 1_700_000_000),
+            files: []
+        )
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        try encoder.encode(manifest).write(
+            to: directoryURL.appendingPathComponent(RuntimeBundleStore.manifestFilename)
+        )
+        try Data(generation.utf8).write(
+            to: rootURL.appendingPathComponent(RuntimeBundleStore.currentPointerFilename)
+        )
+
+        #expect(throws: RuntimeBundleStoreError.unsupportedSchema(1)) {
+            try RuntimeBundleStore(rootURL: rootURL).loadCurrent()
+        }
+    }
+}
+
 private func withTemporaryDirectory(_ body: (URL) throws -> Void) throws {
     let directory = FileManager.default.temporaryDirectory
         .appendingPathComponent("ios-clash-tests-\(UUID().uuidString)", isDirectory: true)

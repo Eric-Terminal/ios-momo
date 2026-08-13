@@ -1,43 +1,50 @@
 import Darwin
 import MihomoKit
+import Network
 import NetworkExtension
 import RuntimeCore
 import TunnelCore
 
 final class PacketTunnelProvider: NEPacketTunnelProvider, @unchecked Sendable {
+    private static let startupTimeoutSeconds = 20
+
     private let lifecycle = MihomoCoreLifecycle(backend: NativeMihomoBackend())
+    private let stateLock = NSLock()
+    private let networkMonitorQueue = DispatchQueue(label: "io.clashverge.network-monitor")
     private var memoryMonitor: PacketTunnelMemoryMonitor?
     private var packetFlowBridge: PacketFlowBridge?
+    private var networkMonitor: NWPathMonitor?
+    private var networkTransition = TunnelNetworkTransition()
+    private var isTunnelRunning = false
+    private var currentNetworkConfiguration: TunnelNetworkConfiguration?
 
     override func startTunnel(
         options: [String: NSObject]?,
         completionHandler: @escaping (Error?) -> Void
     ) {
         let completion = StartCompletion(completionHandler)
-        let requestedOptions = RequestedStartOptions(options)
-        Task { [self, completion, requestedOptions] in
+        let requestedOptions = RequestedStartOptions(
+            options,
+            providerConfiguration: (protocolConfiguration as? NETunnelProviderProtocol)?
+                .providerConfiguration
+        )
+        let watchdog = StartupWatchdog(
+            timeoutSeconds: Self.startupTimeoutSeconds,
+            completion: completion
+        ) { [weak self] error in
+            self?.cancelTunnelWithError(error)
+        }
+        watchdog.start()
+        Task { [self, completion, requestedOptions, watchdog] in
             do {
                 let loadedBundle = try loadCurrentRuntimeBundle()
                 let request = try makeStartRequest(
                     options: requestedOptions,
                     loadedBundle: loadedBundle
                 )
-                try await setTunnelNetworkSettings(makeNetworkSettings())
-                let dataPath = try makeDataPath()
-                let configURL = loadedBundle.directoryURL.appendingPathComponent("canonical.json")
-                try await lifecycle.start(
-                    configuration: MihomoCoreStartConfiguration(
-                        configDirectory: loadedBundle.directoryURL.path,
-                        configPath: configURL.path,
-                        stack: request.stack,
-                        tunnelFileDescriptor: dataPath.fileDescriptor,
-                        dataPath: dataPath.bridge == nil ? .directUTUN : .packetFlow
-                    )
-                )
-                if let bridge = dataPath.bridge {
-                    try bridge.start(packetFlow: packetFlow)
-                    bridge.releaseCoreFileDescriptor()
-                    packetFlowBridge = bridge
+                let networkConfiguration = try loadNetworkConfiguration(from: loadedBundle)
+                stateLock.withLock {
+                    currentNetworkConfiguration = networkConfiguration
                 }
                 let appGroupContainer = loadedBundle.directoryURL
                     .deletingLastPathComponent()
@@ -49,13 +56,44 @@ final class PacketTunnelProvider: NEPacketTunnelProvider, @unchecked Sendable {
                         .appendingPathComponent("last-memory-termination.json"),
                     generation: request.generation,
                     stack: request.stack
-                ) { [weak self] error in
+                ) { [weak self, completion] error in
+                    completion.call(error)
                     self?.cancelTunnelWithError(error)
                 }
                 memoryMonitor.start()
                 self.memoryMonitor = memoryMonitor
+                try await setTunnelNetworkSettings(
+                    makeNetworkSettings(configuration: networkConfiguration)
+                )
+                try ensureStartupIsActive(completion)
+                let dataPath = try makeDataPath()
+                let configURL = loadedBundle.directoryURL.appendingPathComponent("canonical.json")
+                try await lifecycle.start(
+                    configuration: MihomoCoreStartConfiguration(
+                        configDirectory: loadedBundle.directoryURL.path,
+                        configPath: configURL.path,
+                        stack: request.stack,
+                        tunnelFileDescriptor: dataPath.fileDescriptor,
+                        dataPath: dataPath.bridge == nil ? .directUTUN : .packetFlow,
+                        mtu: UInt32(networkConfiguration.mtu)
+                    )
+                )
+                try ensureStartupIsActive(completion)
+                if let bridge = dataPath.bridge {
+                    try bridge.start(packetFlow: packetFlow)
+                    bridge.releaseCoreFileDescriptor()
+                    packetFlowBridge = bridge
+                }
+                stateLock.withLock {
+                    isTunnelRunning = true
+                    networkTransition = TunnelNetworkTransition()
+                }
+                startNetworkMonitor()
+                watchdog.cancel()
                 completion.call(nil)
             } catch {
+                watchdog.cancel()
+                stopNetworkMonitor()
                 packetFlowBridge?.stop()
                 packetFlowBridge = nil
                 memoryMonitor?.stop()
@@ -72,12 +110,45 @@ final class PacketTunnelProvider: NEPacketTunnelProvider, @unchecked Sendable {
     ) {
         let completion = StopCompletion(completionHandler)
         Task { [self, completion] in
+            stateLock.withLock {
+                isTunnelRunning = false
+                currentNetworkConfiguration = nil
+            }
+            reasserting = false
+            stopNetworkMonitor()
             packetFlowBridge?.stop()
             packetFlowBridge = nil
             memoryMonitor?.stop()
             memoryMonitor = nil
             try? await lifecycle.stop()
             completion.call()
+        }
+    }
+
+    override func sleep(completionHandler: @escaping () -> Void) {
+        let completion = StopCompletion(completionHandler)
+        Task { [self, completion] in
+            try? await lifecycle.trimMemory()
+            completion.call()
+        }
+    }
+
+    override func wake() {
+        let configuration = stateLock.withLock {
+            isTunnelRunning ? currentNetworkConfiguration : nil
+        }
+        guard let configuration else { return }
+        reasserting = true
+        Task { [weak self] in
+            guard let self else { return }
+            do {
+                try await setTunnelNetworkSettings(
+                    makeNetworkSettings(configuration: configuration)
+                )
+                reasserting = false
+            } catch {
+                cancelTunnelWithError(error)
+            }
         }
     }
 
@@ -236,6 +307,23 @@ final class PacketTunnelProvider: NEPacketTunnelProvider, @unchecked Sendable {
         return loadedBundle
     }
 
+    private func loadNetworkConfiguration(
+        from loadedBundle: LoadedRuntimeBundle
+    ) throws -> TunnelNetworkConfiguration {
+        guard loadedBundle.manifest.files.contains(
+            where: { $0.relativePath == "network-settings.json" }
+        ) else {
+            throw PacketTunnelError.networkConfigurationMissing
+        }
+        return try JSONDecoder().decode(
+            TunnelNetworkConfiguration.self,
+            from: Data(
+                contentsOf: loadedBundle.directoryURL
+                    .appendingPathComponent("network-settings.json")
+            )
+        )
+    }
+
     private func makeStartRequest(
         options: RequestedStartOptions,
         loadedBundle: LoadedRuntimeBundle
@@ -249,7 +337,9 @@ final class PacketTunnelProvider: NEPacketTunnelProvider, @unchecked Sendable {
                 actual: loadedBundle.manifest.generation
             )
         }
-        let stackName = options.stack ?? ProxyStack.system.rawValue
+        let stackName = options.stack
+            ?? options.configuredStack
+            ?? ProxyStack.system.rawValue
         guard let stack = ProxyStack(rawValue: stackName) else {
             throw PacketTunnelError.invalidStack(stackName)
         }
@@ -259,27 +349,59 @@ final class PacketTunnelProvider: NEPacketTunnelProvider, @unchecked Sendable {
         )
     }
 
-    private func makeNetworkSettings() -> NEPacketTunnelNetworkSettings {
-        let settings = NEPacketTunnelNetworkSettings(tunnelRemoteAddress: "198.18.0.1")
+    private func makeNetworkSettings(
+        configuration: TunnelNetworkConfiguration
+    ) throws -> NEPacketTunnelNetworkSettings {
+        let settings = NEPacketTunnelNetworkSettings(
+            tunnelRemoteAddress: configuration.ipv4Address
+        )
 
         let ipv4 = NEIPv4Settings(
-            addresses: ["198.18.0.1"],
-            subnetMasks: ["255.255.0.0"]
+            addresses: [configuration.ipv4Address],
+            subnetMasks: [configuration.ipv4SubnetMask]
         )
-        ipv4.includedRoutes = [NEIPv4Route.default()]
+        ipv4.includedRoutes = try configuration.includedIPv4Routes.map {
+            NEIPv4Route(
+                destinationAddress: $0.destination,
+                subnetMask: try IPNetwork.ipv4SubnetMask(prefixLength: $0.prefixLength)
+            )
+        }
+        ipv4.excludedRoutes = try configuration.excludedIPv4Routes.map {
+            NEIPv4Route(
+                destinationAddress: $0.destination,
+                subnetMask: try IPNetwork.ipv4SubnetMask(prefixLength: $0.prefixLength)
+            )
+        }
         settings.ipv4Settings = ipv4
 
-        let ipv6 = NEIPv6Settings(
-            addresses: ["fd00:198:18::1"],
-            networkPrefixLengths: [64]
-        )
-        ipv6.includedRoutes = [NEIPv6Route.default()]
-        settings.ipv6Settings = ipv6
+        if let ipv6Address = configuration.ipv6Address,
+           let ipv6PrefixLength = configuration.ipv6PrefixLength
+        {
+            let ipv6 = NEIPv6Settings(
+                addresses: [ipv6Address],
+                networkPrefixLengths: [NSNumber(value: ipv6PrefixLength)]
+            )
+            ipv6.includedRoutes = configuration.includedIPv6Routes.map {
+                NEIPv6Route(
+                    destinationAddress: $0.destination,
+                    networkPrefixLength: NSNumber(value: $0.prefixLength)
+                )
+            }
+            ipv6.excludedRoutes = configuration.excludedIPv6Routes.map {
+                NEIPv6Route(
+                    destinationAddress: $0.destination,
+                    networkPrefixLength: NSNumber(value: $0.prefixLength)
+                )
+            }
+            settings.ipv6Settings = ipv6
+        }
 
-        let dns = NEDNSSettings(servers: ["198.18.0.2"])
-        dns.matchDomains = [""]
-        settings.dnsSettings = dns
-        settings.mtu = 9_000
+        if !configuration.dnsServers.isEmpty {
+            let dns = NEDNSSettings(servers: configuration.dnsServers)
+            dns.matchDomains = [""]
+            settings.dnsSettings = dns
+        }
+        settings.mtu = NSNumber(value: configuration.mtu)
         return settings
     }
 
@@ -307,6 +429,72 @@ final class PacketTunnelProvider: NEPacketTunnelProvider, @unchecked Sendable {
         }
     }
 
+    private func startNetworkMonitor() {
+        let monitor = NWPathMonitor()
+        monitor.pathUpdateHandler = { [weak self] path in
+            let identifier = path.availableInterfaces
+                .filter { path.usesInterfaceType($0.type) }
+                .map { "\($0.type):\($0.name)" }
+                .sorted()
+                .joined(separator: ",")
+            self?.handleNetworkPath(
+                isAvailable: path.status == .satisfied,
+                pathIdentifier: identifier
+            )
+        }
+        stateLock.withLock { networkMonitor = monitor }
+        monitor.start(queue: networkMonitorQueue)
+    }
+
+    private func ensureStartupIsActive(_ completion: StartCompletion) throws {
+        if completion.isCompleted {
+            throw PacketTunnelError.startupCancelled
+        }
+    }
+
+    private func stopNetworkMonitor() {
+        let monitor = stateLock.withLock { () -> NWPathMonitor? in
+            let monitor = networkMonitor
+            networkMonitor = nil
+            return monitor
+        }
+        monitor?.cancel()
+    }
+
+    private func handleNetworkPath(isAvailable: Bool, pathIdentifier: String) {
+        let action = stateLock.withLock { () -> TunnelNetworkTransitionAction in
+            guard isTunnelRunning else { return .none }
+            return networkTransition.observe(
+                isAvailable: isAvailable,
+                pathIdentifier: pathIdentifier
+            )
+        }
+        switch action {
+        case .none:
+            break
+        case .markReasserting:
+            reasserting = true
+            Task { [lifecycle] in
+                try? await lifecycle.trimMemory()
+            }
+        case .restoreNetworkSettings:
+            let configuration = stateLock.withLock { currentNetworkConfiguration }
+            guard let configuration else { return }
+            reasserting = true
+            Task { [weak self] in
+                guard let self else { return }
+                do {
+                    try await setTunnelNetworkSettings(
+                        makeNetworkSettings(configuration: configuration)
+                    )
+                    reasserting = false
+                } catch {
+                    cancelTunnelWithError(error)
+                }
+            }
+        }
+    }
+
     private func requiredInfoValue(forKey key: String) throws -> String {
         guard let value = Bundle.main.object(forInfoDictionaryKey: key) as? String,
               !value.isEmpty,
@@ -331,22 +519,85 @@ private struct PacketTunnelDataPath: @unchecked Sendable {
 private struct RequestedStartOptions: Sendable {
     let generation: String?
     let stack: String?
+    let configuredStack: String?
 
-    init(_ options: [String: NSObject]?) {
+    init(
+        _ options: [String: NSObject]?,
+        providerConfiguration: [String: Any]?
+    ) {
         generation = (options?["generation"] as? NSString).map(String.init)
         stack = (options?["stack"] as? NSString).map(String.init)
+        configuredStack = providerConfiguration?["stack"] as? String
     }
 }
 
 private final class StartCompletion: @unchecked Sendable {
+    private let lock = NSLock()
     private let closure: (Error?) -> Void
+    private var completed = false
 
     init(_ closure: @escaping (Error?) -> Void) {
         self.closure = closure
     }
 
-    func call(_ error: Error?) {
-        closure(error)
+    var isCompleted: Bool {
+        lock.withLock { completed }
+    }
+
+    @discardableResult
+    func call(_ error: Error?) -> Bool {
+        let shouldCall = lock.withLock { () -> Bool in
+            guard !completed else { return false }
+            completed = true
+            return true
+        }
+        if shouldCall {
+            closure(error)
+        }
+        return shouldCall
+    }
+}
+
+private final class StartupWatchdog: @unchecked Sendable {
+    private let timeoutSeconds: Int
+    private let completion: StartCompletion
+    private let cancelTunnel: @Sendable (Error) -> Void
+    private let queue = DispatchQueue(label: "io.clashverge.startup-watchdog")
+    private let lock = NSLock()
+    private var timer: DispatchSourceTimer?
+
+    init(
+        timeoutSeconds: Int,
+        completion: StartCompletion,
+        cancelTunnel: @escaping @Sendable (Error) -> Void
+    ) {
+        self.timeoutSeconds = timeoutSeconds
+        self.completion = completion
+        self.cancelTunnel = cancelTunnel
+    }
+
+    func start() {
+        let timer = DispatchSource.makeTimerSource(queue: queue)
+        timer.schedule(deadline: .now() + .seconds(timeoutSeconds))
+        timer.setEventHandler { [weak self] in
+            guard let self else { return }
+            let error = PacketTunnelError.startupTimedOut(timeoutSeconds)
+            if completion.call(error) {
+                cancelTunnel(error)
+            }
+            cancel()
+        }
+        lock.withLock { self.timer = timer }
+        timer.resume()
+    }
+
+    func cancel() {
+        let timer = lock.withLock { () -> DispatchSourceTimer? in
+            let timer = self.timer
+            self.timer = nil
+            return timer
+        }
+        timer?.cancel()
     }
 }
 
@@ -381,6 +632,9 @@ private enum PacketTunnelError: LocalizedError {
     case invalidStack(String)
     case missingInfoValue(String)
     case messageArgumentMissing(String)
+    case networkConfigurationMissing
+    case startupCancelled
+    case startupTimedOut(Int)
     case unsupportedMessageVersion(Int)
 
     var errorDescription: String? {
@@ -397,6 +651,12 @@ private enum PacketTunnelError: LocalizedError {
             "Packet Tunnel 缺少有效配置：\(key)"
         case let .messageArgumentMissing(argument):
             "控制消息缺少参数：\(argument)"
+        case .networkConfigurationMissing:
+            "当前运行配置缺少 network-settings.json。"
+        case .startupCancelled:
+            "Packet Tunnel 启动已取消。"
+        case let .startupTimedOut(seconds):
+            "Packet Tunnel 在 \(seconds) 秒内没有完成启动，已取消本次连接。"
         case let .unsupportedMessageVersion(version):
             "不支持的控制消息版本：\(version)"
         }

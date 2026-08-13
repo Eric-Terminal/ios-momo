@@ -18,6 +18,8 @@ final class PacketTunnelMemoryMonitor: @unchecked Sendable {
     private var timer: DispatchSourceTimer?
     private var pressureSource: DispatchSourceMemoryPressure?
     private var reducedSoftLimit = false
+    private var maintenanceInFlight = false
+    private var terminationRequested = false
 
     init(
         lifecycle: MihomoCoreLifecycle<NativeMihomoBackend>,
@@ -39,19 +41,19 @@ final class PacketTunnelMemoryMonitor: @unchecked Sendable {
             queue: queue
         )
         pressureSource.setEventHandler { [self] in
-            Task {
-                try? await lifecycle.trimMemory()
-            }
+            scheduleMaintenance(.trim)
         }
         pressureSource.resume()
         self.pressureSource = pressureSource
 
         let timer = DispatchSource.makeTimerSource(queue: queue)
-        timer.schedule(deadline: .now() + 2, repeating: 5, leeway: .milliseconds(500))
+        timer.schedule(
+            deadline: .now() + .milliseconds(100),
+            repeating: 1,
+            leeway: .milliseconds(100)
+        )
         timer.setEventHandler { [self] in
-            Task {
-                await sample()
-            }
+            sample()
         }
         timer.resume()
         self.timer = timer
@@ -70,25 +72,51 @@ final class PacketTunnelMemoryMonitor: @unchecked Sendable {
         }
     }
 
-    private func sample() async {
+    private func sample() {
         guard let footprint = try? ProcessMemoryFootprint.current() else {
             return
         }
         switch MemoryPressurePolicy().action(for: footprint) {
         case .none:
-            if reducedSoftLimit {
-                try? await lifecycle.setMemoryLimit(bytes: Self.normalGoLimit)
-                reducedSoftLimit = false
+            if stateLock.withLock({ reducedSoftLimit }) {
+                scheduleMaintenance(.restoreSoftLimit)
             }
         case .trim:
-            try? await lifecycle.trimMemory()
+            scheduleMaintenance(.trim)
         case .reduceSoftLimitAndTrim:
-            try? await lifecycle.setMemoryLimit(bytes: Self.emergencyGoLimit)
-            try? await lifecycle.trimMemory()
-            reducedSoftLimit = true
+            scheduleMaintenance(.reduceSoftLimitAndTrim)
         case .terminate:
+            let shouldTerminate = stateLock.withLock { () -> Bool in
+                guard !terminationRequested else { return false }
+                terminationRequested = true
+                return true
+            }
+            guard shouldTerminate else { return }
             persistTerminationRecord(footprintBytes: footprint)
             cancelTunnel(PacketTunnelMemoryError.hardLimitExceeded(footprint))
+        }
+    }
+
+    private func scheduleMaintenance(_ action: MemoryMaintenanceAction) {
+        let shouldStart = stateLock.withLock { () -> Bool in
+            guard !maintenanceInFlight, !terminationRequested else { return false }
+            maintenanceInFlight = true
+            return true
+        }
+        guard shouldStart else { return }
+        Task { [self] in
+            switch action {
+            case .trim:
+                try? await lifecycle.trimMemory()
+            case .reduceSoftLimitAndTrim:
+                try? await lifecycle.setMemoryLimit(bytes: Self.emergencyGoLimit)
+                try? await lifecycle.trimMemory()
+                stateLock.withLock { reducedSoftLimit = true }
+            case .restoreSoftLimit:
+                try? await lifecycle.setMemoryLimit(bytes: Self.normalGoLimit)
+                stateLock.withLock { reducedSoftLimit = false }
+            }
+            stateLock.withLock { maintenanceInFlight = false }
         }
     }
 
@@ -114,6 +142,12 @@ final class PacketTunnelMemoryMonitor: @unchecked Sendable {
             // 到达硬上限时退出优先，诊断落盘失败不能阻止系统回收扩展。
         }
     }
+}
+
+private enum MemoryMaintenanceAction: Sendable {
+    case trim
+    case reduceSoftLimitAndTrim
+    case restoreSoftLimit
 }
 
 private struct MemoryTerminationRecord: Codable {

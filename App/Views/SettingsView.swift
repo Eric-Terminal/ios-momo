@@ -2,6 +2,7 @@ import RuntimeCore
 import SwiftUI
 
 struct SettingsView: View {
+    @Environment(TunnelController.self) private var tunnelController
     @AppStorage("proxy-stack") private var selectedStack = ProxyStack.system.rawValue
     @AppStorage("proxy-test-url") private var testURL = "https://www.gstatic.com/generate_204"
     @AppStorage("proxy-test-timeout") private var testTimeoutMilliseconds = 5_000
@@ -20,6 +21,23 @@ struct SettingsView: View {
                         .font(.footnote)
                         .foregroundStyle(.orange)
                 }
+
+                Toggle(
+                    "按需连接",
+                    isOn: Binding(
+                        get: { tunnelController.isOnDemandEnabled },
+                        set: { enabled in
+                            guard let stack = ProxyStack(rawValue: selectedStack) else { return }
+                            Task {
+                                await tunnelController.setOnDemandEnabled(enabled, stack: stack)
+                            }
+                        }
+                    )
+                )
+                .disabled(tunnelController.status == .loading || tunnelController.status == .unavailable)
+                Text("启用后，系统会在应用发起网络连接时自动建立 VPN。")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
             }
 
             Section("扩展内存预算") {
@@ -44,5 +62,9 @@ struct SettingsView: View {
             }
         }
         .navigationTitle("设置")
+        .onChange(of: selectedStack) { _, value in
+            guard let stack = ProxyStack(rawValue: value) else { return }
+            Task { await tunnelController.updateDefaultStack(stack) }
+        }
     }
 }

@@ -29,10 +29,24 @@ struct OverviewView: View {
                     Button("断开连接", role: .destructive) {
                         tunnelController.disconnect()
                     }
+                    if let generation = configurationController.activeGeneration,
+                       let stack = ProxyStack(rawValue: selectedStack)
+                    {
+                        Button("重新连接") {
+                            Task {
+                                await tunnelController.restart(
+                                    generation: generation,
+                                    stack: stack
+                                )
+                            }
+                        }
+                    }
                 } else if tunnelController.status == .unavailable {
                     Button("安装 VPN 配置") {
                         Task {
-                            await tunnelController.installConfiguration()
+                            await tunnelController.installConfiguration(
+                                stack: ProxyStack(rawValue: selectedStack) ?? .system
+                            )
                         }
                     }
                 } else if tunnelController.status == .disconnected,
@@ -117,6 +131,8 @@ struct OverviewView: View {
             "安装系统 VPN 配置后才能由 Network Extension 接管流量"
         case .invalid:
             "请检查签名、权限与扩展配置"
+        case .reasserting:
+            "底层网络正在切换，Tunnel 会在可用后恢复路由"
         default:
             "Packet Tunnel Extension 与主界面分别运行"
         }

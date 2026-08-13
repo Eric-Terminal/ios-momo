@@ -375,7 +375,7 @@ final class ConfigurationController {
     }
 
     private func validate(profile: ConfigurationProfile, sourceYAML: String) throws {
-        _ = try ConfigurationCompiler().compile(
+        let compiled = try ConfigurationCompiler().compile(
             sourceYAML: sourceYAML,
             profileName: profile.name,
             enhancements: [
@@ -385,6 +385,9 @@ final class ConfigurationController {
                     script: profile.script
                 ),
             ]
+        )
+        _ = try TunnelNetworkConfigurationCompiler.compile(
+            canonicalJSON: compiled.canonicalJSON
         )
     }
 
@@ -411,6 +414,10 @@ final class ConfigurationController {
         let prepared = try await RuntimeConfigurationPreparer.prepare(
             canonicalJSON: compiled.canonicalJSON
         )
+        let networkConfiguration = try TunnelNetworkConfigurationCompiler.compile(
+            canonicalJSON: prepared.canonicalJSON
+        )
+        let networkConfigurationData = try JSONEncoder().encode(networkConfiguration)
         let previousGeneration = try? runtimeStore.loadCurrent().manifest.generation
         let generation = UUID().uuidString.lowercased()
         _ = try await Task.detached {
@@ -420,6 +427,10 @@ final class ConfigurationController {
                     RuntimeBundlePayload(
                         relativePath: "canonical.json",
                         data: prepared.canonicalJSON
+                    ),
+                    RuntimeBundlePayload(
+                        relativePath: "network-settings.json",
+                        data: networkConfigurationData
                     ),
                 ] + prepared.resources
             )

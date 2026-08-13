@@ -1,0 +1,15 @@
+.build/
+.swiftpm/
+.DS_Store
+*.xcuserstate
+xcuserdata/
+
+# 这些目录属于仓库的其他分支，不应混入默认分支。
+.codex-progress.md
+PLAN.md
+Artifacts/
+Config/
+Core/
+Frameworks/
+Vendor/
+docs/

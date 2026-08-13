@@ -1,0 +1,63 @@
+import AppCore
+import Foundation
+import Testing
+
+@Test("运行配置原子提交后可以校验并读取")
+func commitAndLoadRuntimeBundle() throws {
+    try withTemporaryDirectory { rootURL in
+        let store = RuntimeBundleStore(rootURL: rootURL)
+        let createdAt = Date(timeIntervalSince1970: 1_700_000_000)
+        let manifest = try store.commit(
+            generation: "generation-1",
+            payloads: [
+                RuntimeBundlePayload(relativePath: "rules.bin", data: Data([1, 2, 3])),
+                RuntimeBundlePayload(relativePath: "metadata/general.json", data: Data("{}".utf8)),
+            ],
+            createdAt: createdAt
+        )
+
+        let loaded = try store.loadCurrent()
+        #expect(loaded.manifest == manifest)
+        #expect(loaded.manifest.files.map(\.relativePath) == ["metadata/general.json", "rules.bin"])
+        #expect(loaded.directoryURL.lastPathComponent == "generation-1")
+    }
+}
+
+@Test("非法路径无法逃出运行配置目录")
+func rejectPathTraversal() throws {
+    try withTemporaryDirectory { rootURL in
+        let store = RuntimeBundleStore(rootURL: rootURL)
+        #expect(throws: RuntimeBundleStoreError.invalidRelativePath("../secret")) {
+            try store.commit(
+                generation: "generation-1",
+                payloads: [RuntimeBundlePayload(relativePath: "../secret", data: Data())]
+            )
+        }
+    }
+}
+
+@Test("文件被篡改后摘要校验失败")
+func rejectTamperedPayload() throws {
+    try withTemporaryDirectory { rootURL in
+        let store = RuntimeBundleStore(rootURL: rootURL)
+        try store.commit(
+            generation: "generation-1",
+            payloads: [RuntimeBundlePayload(relativePath: "rules.bin", data: Data([1, 2, 3]))]
+        )
+        try Data([9, 9, 9]).write(
+            to: rootURL.appendingPathComponent("generation-1/rules.bin")
+        )
+
+        #expect(throws: RuntimeBundleStoreError.fileDigestMismatch("rules.bin")) {
+            try store.loadCurrent()
+        }
+    }
+}
+
+private func withTemporaryDirectory(_ body: (URL) throws -> Void) throws {
+    let directory = FileManager.default.temporaryDirectory
+        .appendingPathComponent("ios-clash-tests-\(UUID().uuidString)", isDirectory: true)
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    try body(directory)
+}

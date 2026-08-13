@@ -1,0 +1,558 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		09AE62CE1DE8CB2E686ECCB0 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 04F2DC07FF36B59426874D27 /* Assets.xcassets */; };
+		0EC488E7DE3AD66EBDA9B773 /* PacketTunnel.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = CC32C85E2D3E5B7DA453EB28 /* PacketTunnel.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		166549F38813CB4DB3E7AEDD /* AppCore in Frameworks */ = {isa = PBXBuildFile; productRef = 9FAD9139ED683E4B3FF9E390 /* AppCore */; };
+		391A5102D7E86802A50DC178 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70DA9350BDD6ED59D3AA0342 /* SettingsView.swift */; };
+		3F5ABBA7BB079D97C7A1BE9E /* MihomoKit in Frameworks */ = {isa = PBXBuildFile; productRef = 956FC09C409C15B9CCE2667A /* MihomoKit */; };
+		454085720B068BF3D982CE6C /* AppCore in Frameworks */ = {isa = PBXBuildFile; productRef = 77318FEDE8621141A426BD87 /* AppCore */; };
+		466926E971B20E4E6A0C03B9 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 996EF13E72EE7F2A2AA37D48 /* RootView.swift */; };
+		7435E9AC356CC206BF7C73D0 /* TunnelCore in Frameworks */ = {isa = PBXBuildFile; productRef = 2E8943FD61466E818C057D2D /* TunnelCore */; };
+		99C4995B424B9D71D6B6DACF /* TunnelController.swift in Sources */ = {isa = PBXBuildFile; fileRef = DCB1DC890D02C79A1B9DEC6E /* TunnelController.swift */; };
+		9AB286A113AE1F8EE83E630C /* ClashVergeIOSApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2B79DF9A394BBE4CA9252AA /* ClashVergeIOSApp.swift */; };
+		9B3AEF484E98C7B99769D0B6 /* OverviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2066B894920E5771517A2D43 /* OverviewView.swift */; };
+		A693782C1A71B02BA6A5490D /* TunnelCore in Frameworks */ = {isa = PBXBuildFile; productRef = 232E3A2EBFB075C02CFAF2B6 /* TunnelCore */; };
+		ABCC7F28FAF2377CA8472CB9 /* MihomoKit in Frameworks */ = {isa = PBXBuildFile; productRef = 87377E16469A6B4F7DD2C459 /* MihomoKit */; };
+		B96EDA19BB501A68BA70C9EC /* PacketTunnelProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC579A59403A23A8E2848582 /* PacketTunnelProvider.swift */; };
+		BA75397A1BF35194FAAADCAC /* ConfigurationView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD09C8D97B15E9D2CD725D0F /* ConfigurationView.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		35EFEC3FBEBE11289B6A22D0 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 05DA3C7B9595ED6DC7266530 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 14C41A45FA420A73091D01E2;
+			remoteInfo = PacketTunnel;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		C57DD6EB7F462007C5149AAD /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				0EC488E7DE3AD66EBDA9B773 /* PacketTunnel.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		04F2DC07FF36B59426874D27 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		2066B894920E5771517A2D43 /* OverviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OverviewView.swift; sourceTree = "<group>"; };
+		436D9A8213E17C31A95517BC /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		46524324CD1567500C836E8C /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		49EDD2DF934EC2589E03DADB /* ClashVergeIOS.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = ClashVergeIOS.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		70DA9350BDD6ED59D3AA0342 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		7E902A0B81884D2B4C7303A5 /* Base.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Base.xcconfig; sourceTree = "<group>"; };
+		968BF638BDF6B562066EF555 /* ios-clash */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "ios-clash"; path = .; sourceTree = SOURCE_ROOT; };
+		996EF13E72EE7F2A2AA37D48 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
+		AC579A59403A23A8E2848582 /* PacketTunnelProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PacketTunnelProvider.swift; sourceTree = "<group>"; };
+		C2B79DF9A394BBE4CA9252AA /* ClashVergeIOSApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClashVergeIOSApp.swift; sourceTree = "<group>"; };
+		CC32C85E2D3E5B7DA453EB28 /* PacketTunnel.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = PacketTunnel.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		DCB1DC890D02C79A1B9DEC6E /* TunnelController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TunnelController.swift; sourceTree = "<group>"; };
+		FD09C8D97B15E9D2CD725D0F /* ConfigurationView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConfigurationView.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		48C4EC2E4987337B9E45F588 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				166549F38813CB4DB3E7AEDD /* AppCore in Frameworks */,
+				7435E9AC356CC206BF7C73D0 /* TunnelCore in Frameworks */,
+				ABCC7F28FAF2377CA8472CB9 /* MihomoKit in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		EBA4FA81F5346CDFB76C57B5 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				454085720B068BF3D982CE6C /* AppCore in Frameworks */,
+				A693782C1A71B02BA6A5490D /* TunnelCore in Frameworks */,
+				3F5ABBA7BB079D97C7A1BE9E /* MihomoKit in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		393E1A2B8279C4F9F395E86D = {
+			isa = PBXGroup;
+			children = (
+				EB1CBA156B273CE220E02D00 /* App */,
+				DEC8172D7AF481B0B6ADC776 /* Config */,
+				DBB05657590834B19A61B025 /* Packages */,
+				934D556F324E2F3072A5FA6C /* PacketTunnel */,
+				6EB816EC481C9B63A322B201 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		6EB816EC481C9B63A322B201 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				49EDD2DF934EC2589E03DADB /* ClashVergeIOS.app */,
+				CC32C85E2D3E5B7DA453EB28 /* PacketTunnel.appex */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		7322C7302D199E03558E9720 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				04F2DC07FF36B59426874D27 /* Assets.xcassets */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		934D556F324E2F3072A5FA6C /* PacketTunnel */ = {
+			isa = PBXGroup;
+			children = (
+				436D9A8213E17C31A95517BC /* Info.plist */,
+				AC579A59403A23A8E2848582 /* PacketTunnelProvider.swift */,
+			);
+			path = PacketTunnel;
+			sourceTree = "<group>";
+		};
+		DBB05657590834B19A61B025 /* Packages */ = {
+			isa = PBXGroup;
+			children = (
+				968BF638BDF6B562066EF555 /* ios-clash */,
+			);
+			path = Packages;
+			sourceTree = "<group>";
+		};
+		DEC8172D7AF481B0B6ADC776 /* Config */ = {
+			isa = PBXGroup;
+			children = (
+				7E902A0B81884D2B4C7303A5 /* Base.xcconfig */,
+			);
+			path = Config;
+			sourceTree = "<group>";
+		};
+		E041A1D9013E5174AD20685D /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				FD09C8D97B15E9D2CD725D0F /* ConfigurationView.swift */,
+				2066B894920E5771517A2D43 /* OverviewView.swift */,
+				70DA9350BDD6ED59D3AA0342 /* SettingsView.swift */,
+			);
+			path = Views;
+			sourceTree = "<group>";
+		};
+		EB1CBA156B273CE220E02D00 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				7322C7302D199E03558E9720 /* Resources */,
+				E041A1D9013E5174AD20685D /* Views */,
+				C2B79DF9A394BBE4CA9252AA /* ClashVergeIOSApp.swift */,
+				46524324CD1567500C836E8C /* Info.plist */,
+				996EF13E72EE7F2A2AA37D48 /* RootView.swift */,
+				DCB1DC890D02C79A1B9DEC6E /* TunnelController.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		14C41A45FA420A73091D01E2 /* PacketTunnel */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 0E4077D071F5B81C119A41DE /* Build configuration list for PBXNativeTarget "PacketTunnel" */;
+			buildPhases = (
+				B53EFDE2A206350711FDE7BD /* Sources */,
+				EBA4FA81F5346CDFB76C57B5 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = PacketTunnel;
+			packageProductDependencies = (
+				77318FEDE8621141A426BD87 /* AppCore */,
+				232E3A2EBFB075C02CFAF2B6 /* TunnelCore */,
+				956FC09C409C15B9CCE2667A /* MihomoKit */,
+			);
+			productName = PacketTunnel;
+			productReference = CC32C85E2D3E5B7DA453EB28 /* PacketTunnel.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		F53CD49FBC56AE83C2660729 /* ClashVergeIOS */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 583E289298090AC509726B3C /* Build configuration list for PBXNativeTarget "ClashVergeIOS" */;
+			buildPhases = (
+				0435C5953F1090BA3F6919B6 /* Sources */,
+				AA644A98DCDDA7A9C9C50408 /* Resources */,
+				48C4EC2E4987337B9E45F588 /* Frameworks */,
+				C57DD6EB7F462007C5149AAD /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				8A45710F1A883257C25A44F2 /* PBXTargetDependency */,
+			);
+			name = ClashVergeIOS;
+			packageProductDependencies = (
+				9FAD9139ED683E4B3FF9E390 /* AppCore */,
+				2E8943FD61466E818C057D2D /* TunnelCore */,
+				87377E16469A6B4F7DD2C459 /* MihomoKit */,
+			);
+			productName = ClashVergeIOS;
+			productReference = 49EDD2DF934EC2589E03DADB /* ClashVergeIOS.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		05DA3C7B9595ED6DC7266530 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					14C41A45FA420A73091D01E2 = {
+						ProvisioningStyle = Automatic;
+					};
+					F53CD49FBC56AE83C2660729 = {
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = 38E8EC7EDEC41FAFA103DDA8 /* Build configuration list for PBXProject "ClashVergeIOS" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 393E1A2B8279C4F9F395E86D;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				8E24F86CA1364253ACE1B34B /* XCLocalSwiftPackageReference "." */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 6EB816EC481C9B63A322B201 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				F53CD49FBC56AE83C2660729 /* ClashVergeIOS */,
+				14C41A45FA420A73091D01E2 /* PacketTunnel */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		AA644A98DCDDA7A9C9C50408 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				09AE62CE1DE8CB2E686ECCB0 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		0435C5953F1090BA3F6919B6 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				9AB286A113AE1F8EE83E630C /* ClashVergeIOSApp.swift in Sources */,
+				BA75397A1BF35194FAAADCAC /* ConfigurationView.swift in Sources */,
+				9B3AEF484E98C7B99769D0B6 /* OverviewView.swift in Sources */,
+				466926E971B20E4E6A0C03B9 /* RootView.swift in Sources */,
+				391A5102D7E86802A50DC178 /* SettingsView.swift in Sources */,
+				99C4995B424B9D71D6B6DACF /* TunnelController.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B53EFDE2A206350711FDE7BD /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B96EDA19BB501A68BA70C9EC /* PacketTunnelProvider.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		8A45710F1A883257C25A44F2 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 14C41A45FA420A73091D01E2 /* PacketTunnel */;
+			targetProxy = 35EFEC3FBEBE11289B6A22D0 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		2BFF95E994D9B31064FE11ED /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Config/PacketTunnel.entitlements;
+				INFOPLIST_FILE = PacketTunnel/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(PACKET_TUNNEL_BUNDLE_IDENTIFIER)";
+				PRODUCT_NAME = PacketTunnel;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		6FC6DE73A14348CECFBD7DCD /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Config/PacketTunnel.entitlements;
+				INFOPLIST_FILE = PacketTunnel/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(PACKET_TUNNEL_BUNDLE_IDENTIFIER)";
+				PRODUCT_NAME = PacketTunnel;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		97215A34364BB50D7541EB39 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Config/App.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = App/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(APP_BUNDLE_IDENTIFIER)";
+				PRODUCT_NAME = "Clash Verge";
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		A179B43D30D264268CE75075 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 7E902A0B81884D2B4C7303A5 /* Base.xcconfig */;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+			};
+			name = Release;
+		};
+		BB2432F2C3ABBCED4BEFC8AB /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Config/App.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = App/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(APP_BUNDLE_IDENTIFIER)";
+				PRODUCT_NAME = "Clash Verge";
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		F46939F2ECC99A89D939245D /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 7E902A0B81884D2B4C7303A5 /* Base.xcconfig */;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		0E4077D071F5B81C119A41DE /* Build configuration list for PBXNativeTarget "PacketTunnel" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				2BFF95E994D9B31064FE11ED /* Debug */,
+				6FC6DE73A14348CECFBD7DCD /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		38E8EC7EDEC41FAFA103DDA8 /* Build configuration list for PBXProject "ClashVergeIOS" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F46939F2ECC99A89D939245D /* Debug */,
+				A179B43D30D264268CE75075 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		583E289298090AC509726B3C /* Build configuration list for PBXNativeTarget "ClashVergeIOS" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				BB2432F2C3ABBCED4BEFC8AB /* Debug */,
+				97215A34364BB50D7541EB39 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		8E24F86CA1364253ACE1B34B /* XCLocalSwiftPackageReference "." */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = .;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		232E3A2EBFB075C02CFAF2B6 /* TunnelCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = TunnelCore;
+		};
+		2E8943FD61466E818C057D2D /* TunnelCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = TunnelCore;
+		};
+		77318FEDE8621141A426BD87 /* AppCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = AppCore;
+		};
+		87377E16469A6B4F7DD2C459 /* MihomoKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = MihomoKit;
+		};
+		956FC09C409C15B9CCE2667A /* MihomoKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = MihomoKit;
+		};
+		9FAD9139ED683E4B3FF9E390 /* AppCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = AppCore;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 05DA3C7B9595ED6DC7266530 /* Project object */;
+}

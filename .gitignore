@@ -1,0 +1,27 @@
+# Xcode 本地状态
+DerivedData/
+build/
+*.xcuserstate
+xcuserdata/
+*.xccheckout
+*.xcscmblueprint
+
+# Swift Package Manager
+.build/
+.swiftpm/
+
+# 本机签名与开发配置
+Config/Local.xcconfig
+
+# 外部源码与生成制品
+Vendor/
+Artifacts/
+Frameworks/MihomoCore.xcframework
+
+# 本项目的临时规划与恢复日志
+PLAN.md
+.codex-progress.md
+docs/device-validation.md
+
+# macOS
+.DS_Store

@@ -1,0 +1,86 @@
+name: ClashVergeIOS
+
+options:
+  createIntermediateGroups: true
+  deploymentTarget:
+    iOS: "17.0"
+  groupSortPosition: top
+
+configs:
+  Debug: debug
+  Release: release
+
+configFiles:
+  Debug: Config/Base.xcconfig
+  Release: Config/Base.xcconfig
+
+packages:
+  WorkspaceModules:
+    path: .
+
+targets:
+  ClashVergeIOS:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+    dependencies:
+      - target: PacketTunnel
+      - package: WorkspaceModules
+        product: AppCore
+      - package: WorkspaceModules
+        product: TunnelCore
+      - package: WorkspaceModules
+        product: MihomoKit
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_IDENTIFIER)
+        PRODUCT_NAME: Clash Verge
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+    info:
+      path: App/Info.plist
+      properties:
+        AppGroupIdentifier: $(APP_GROUP_IDENTIFIER)
+        PacketTunnelProviderBundleIdentifier: $(PACKET_TUNNEL_BUNDLE_IDENTIFIER)
+        CFBundleDisplayName: Clash Verge
+        UILaunchScreen: {}
+    entitlements:
+      path: Config/App.entitlements
+
+  PacketTunnel:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: PacketTunnel
+    dependencies:
+      - package: WorkspaceModules
+        product: AppCore
+      - package: WorkspaceModules
+        product: TunnelCore
+      - package: WorkspaceModules
+        product: MihomoKit
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(PACKET_TUNNEL_BUNDLE_IDENTIFIER)
+        PRODUCT_NAME: PacketTunnel
+        SKIP_INSTALL: true
+    info:
+      path: PacketTunnel/Info.plist
+      properties:
+        AppGroupIdentifier: $(APP_GROUP_IDENTIFIER)
+        CFBundleDisplayName: Packet Tunnel
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.networkextension.packet-tunnel
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).PacketTunnelProvider
+    entitlements:
+      path: Config/PacketTunnel.entitlements
+
+schemes:
+  ClashVergeIOS:
+    build:
+      targets:
+        ClashVergeIOS: all
+    run:
+      config: Debug
+    archive:
+      config: Release

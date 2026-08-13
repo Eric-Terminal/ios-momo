@@ -1,0 +1,32 @@
+{
+  "mode": "rule",
+  "log-level": "silent",
+  "ipv6": true,
+  "dns": {
+    "enable": true,
+    "enhanced-mode": "fake-ip",
+    "fake-ip-range": "198.18.0.1/16",
+    "nameserver": ["1.1.1.1"]
+  },
+  "sniffer": {
+    "enable": true,
+    "sniff": {
+      "HTTP": {"ports": ["80", "8080-8880"]},
+      "TLS": {"ports": ["443", "8443"]}
+    }
+  },
+  "proxies": [
+    {"name":"人工-SS","type":"ss","server":"ss.example.invalid","port":443,"cipher":"aes-128-gcm","password":"artificial-password"},
+    {"name":"人工-VMess","type":"vmess","server":"vmess.example.invalid","port":443,"uuid":"00000000-0000-4000-8000-000000000001","alterId":0,"cipher":"auto"},
+    {"name":"人工-VLESS","type":"vless","server":"vless.example.invalid","port":443,"uuid":"00000000-0000-4000-8000-000000000002","network":"tcp"},
+    {"name":"人工-Trojan","type":"trojan","server":"trojan.example.invalid","port":443,"password":"artificial-password","sni":"trojan.example.invalid","skip-cert-verify":true},
+    {"name":"人工-Hysteria2","type":"hysteria2","server":"hysteria.example.invalid","port":443,"password":"artificial-password","sni":"hysteria.example.invalid","skip-cert-verify":true},
+    {"name":"人工-TUIC","type":"tuic","server":"tuic.example.invalid","port":443,"uuid":"00000000-0000-4000-8000-000000000003","password":"artificial-password","disable-sni":true,"skip-cert-verify":true},
+    {"name":"人工-SSR","type":"ssr","server":"ssr.example.invalid","port":443,"cipher":"aes-128-cfb","password":"artificial-password","obfs":"plain","protocol":"origin"}
+  ],
+  "proxy-groups": [
+    {"name":"节点选择","type":"select","proxies":["人工-SS","人工-VMess","人工-VLESS","人工-Trojan","人工-Hysteria2","人工-TUIC","人工-SSR","DIRECT"]}
+  ],
+  "rules": ["DOMAIN-SUFFIX,example.invalid,节点选择", "MATCH,DIRECT"],
+  "tun": {"enable":false,"stack":"system","mtu":9000}
+}

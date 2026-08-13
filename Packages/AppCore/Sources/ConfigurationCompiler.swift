@@ -87,6 +87,8 @@ public struct ConfigurationCompiler: Sendable {
             }
         }
 
+        configuration = Self.normalizeMihomoJSONCompatibility(configuration)
+
         guard JSONSerialization.isValidJSONObject(configuration) else {
             throw ConfigurationCompilerError.nonJSONValue("最终配置")
         }
@@ -171,6 +173,37 @@ public struct ConfigurationCompiler: Sendable {
             }
         }
         return result
+    }
+
+    private static func normalizeMihomoJSONCompatibility(
+        _ configuration: [String: Any]
+    ) -> [String: Any] {
+        var configuration = configuration
+        guard var sniffer = configuration["sniffer"] as? [String: Any],
+              var sniff = sniffer["sniff"] as? [String: Any]
+        else {
+            return configuration
+        }
+        for (protocolName, value) in sniff {
+            guard var protocolConfiguration = value as? [String: Any],
+                  let ports = protocolConfiguration["ports"] as? [Any]
+            else {
+                continue
+            }
+            protocolConfiguration["ports"] = ports.map { port in
+                if let port = port as? String {
+                    return port
+                }
+                if let port = port as? NSNumber {
+                    return port.stringValue
+                }
+                return String(describing: port)
+            }
+            sniff[protocolName] = protocolConfiguration
+        }
+        sniffer["sniff"] = sniff
+        configuration["sniffer"] = sniffer
+        return configuration
     }
 
     private static func runScript(

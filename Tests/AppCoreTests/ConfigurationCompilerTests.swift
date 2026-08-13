@@ -103,3 +103,34 @@ func terminateInfiniteScript() {
         )
     }
 }
+
+@Test("人工兼容语料保留常用协议、组、DNS、Sniffer 与规则顺序")
+func compileRepresentativeCompatibilityFixture() throws {
+    let fixtureURL = URL(fileURLWithPath: #filePath)
+        .deletingLastPathComponent()
+        .deletingLastPathComponent()
+        .appendingPathComponent("CompatibilityFixtures/representative.yaml")
+    let source = try String(contentsOf: fixtureURL, encoding: .utf8)
+    let result = try ConfigurationCompiler().compile(
+        sourceYAML: source,
+        profileName: "人工兼容语料"
+    )
+    let root = try #require(
+        JSONSerialization.jsonObject(with: result.canonicalJSON) as? [String: Any]
+    )
+    let proxies = try #require(root["proxies"] as? [[String: Any]])
+    let proxyTypes = Set(proxies.compactMap { $0["type"] as? String })
+    let groups = try #require(root["proxy-groups"] as? [[String: Any]])
+    let sniffer = try #require(root["sniffer"] as? [String: Any])
+    let sniff = try #require(sniffer["sniff"] as? [String: Any])
+    let httpSniff = try #require(sniff["HTTP"] as? [String: Any])
+
+    #expect(proxyTypes == ["ss", "vmess", "vless", "trojan", "hysteria2", "tuic", "ssr"])
+    #expect(groups.first?["name"] as? String == "节点选择")
+    #expect(root["dns"] != nil)
+    #expect(httpSniff["ports"] as? [String] == ["80", "8080-8880"])
+    #expect(
+        root["rules"] as? [String]
+            == ["DOMAIN-SUFFIX,example.invalid,节点选择", "MATCH,DIRECT"]
+    )
+}

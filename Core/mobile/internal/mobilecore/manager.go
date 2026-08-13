@@ -814,9 +814,13 @@ func (current *instance) logsSnapshot(offset int, requestedLimit int) map[string
 func (m *Manager) TrimMemory(handle uint64) error {
 	m.mutex.Lock()
 	defer m.mutex.Unlock()
-	if _, err := m.requireInstance(handle); err != nil {
+	current, err := m.requireInstance(handle)
+	if err != nil {
 		return err
 	}
+	current.logMutex.Lock()
+	current.logs = nil
+	current.logMutex.Unlock()
 	runtime.GC()
 	debug.FreeOSMemory()
 	return nil

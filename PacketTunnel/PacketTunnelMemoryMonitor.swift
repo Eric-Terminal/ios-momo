@@ -109,6 +109,8 @@ final class PacketTunnelMemoryMonitor: @unchecked Sendable {
             case .trim:
                 try? await lifecycle.trimMemory()
             case .reduceSoftLimitAndTrim:
+                // 紧急阈值下优先释放连接持有的缓冲；应用可在网络恢复后自行重连。
+                try? await lifecycle.closeAllConnections()
                 try? await lifecycle.setMemoryLimit(bytes: Self.emergencyGoLimit)
                 try? await lifecycle.trimMemory()
                 stateLock.withLock { reducedSoftLimit = true }

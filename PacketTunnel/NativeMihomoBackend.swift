@@ -184,6 +184,61 @@ final class NativeMihomoBackend: MihomoCoreBackend, @unchecked Sendable {
         try check(result, errorBuffer: errorBuffer)
     }
 
+    func testProxy(
+        handle: UInt64,
+        groupName: String,
+        proxyName: String,
+        testURL: String,
+        timeoutMilliseconds: Int32
+    ) throws -> UInt16 {
+        var delay: UInt16 = 0
+        var errorBuffer = makeErrorBuffer()
+        let result = errorBuffer.withUnsafeMutableBufferPointer { errorPointer in
+            groupName.withCString { groupPointer in
+                proxyName.withCString { proxyPointer in
+                    testURL.withCString { urlPointer in
+                        mh_core_test_proxy(
+                            handle,
+                            groupPointer,
+                            proxyPointer,
+                            urlPointer,
+                            timeoutMilliseconds,
+                            &delay,
+                            errorPointer.baseAddress,
+                            Int32(errorPointer.count)
+                        )
+                    }
+                }
+            }
+        }
+        try check(result, errorBuffer: errorBuffer)
+        return delay
+    }
+
+    func testProxyGroup(
+        handle: UInt64,
+        groupName: String,
+        testURL: String,
+        timeoutMilliseconds: Int32
+    ) throws {
+        var errorBuffer = makeErrorBuffer()
+        let result = errorBuffer.withUnsafeMutableBufferPointer { errorPointer in
+            groupName.withCString { groupPointer in
+                testURL.withCString { urlPointer in
+                    mh_core_test_proxy_group(
+                        handle,
+                        groupPointer,
+                        urlPointer,
+                        timeoutMilliseconds,
+                        errorPointer.baseAddress,
+                        Int32(errorPointer.count)
+                    )
+                }
+            }
+        }
+        try check(result, errorBuffer: errorBuffer)
+    }
+
     func closeConnection(handle: UInt64, connectionID: String) throws {
         var errorBuffer = makeErrorBuffer()
         let result = errorBuffer.withUnsafeMutableBufferPointer { errorPointer in

@@ -116,6 +116,58 @@ func mh_core_select_proxy(
 	})
 }
 
+//export mh_core_test_proxy
+func mh_core_test_proxy(
+	handle C.uint64_t,
+	groupName *C.char,
+	proxyName *C.char,
+	testURL *C.char,
+	timeoutMilliseconds C.int32_t,
+	outDelay *C.uint16_t,
+	errorBuffer *C.char,
+	errorCapacity C.int32_t,
+) C.int32_t {
+	return bridgeCall(errorBuffer, errorCapacity, func() error {
+		if groupName == nil || proxyName == nil || testURL == nil || outDelay == nil {
+			return fmt.Errorf("%w：C 指针不能为空", mobilecore.ErrInvalidArgument)
+		}
+		delay, err := mobilecore.DefaultManager.TestProxy(
+			uint64(handle),
+			C.GoString(groupName),
+			C.GoString(proxyName),
+			C.GoString(testURL),
+			int(timeoutMilliseconds),
+		)
+		if err != nil {
+			return err
+		}
+		*outDelay = C.uint16_t(delay)
+		return nil
+	})
+}
+
+//export mh_core_test_proxy_group
+func mh_core_test_proxy_group(
+	handle C.uint64_t,
+	groupName *C.char,
+	testURL *C.char,
+	timeoutMilliseconds C.int32_t,
+	errorBuffer *C.char,
+	errorCapacity C.int32_t,
+) C.int32_t {
+	return bridgeCall(errorBuffer, errorCapacity, func() error {
+		if groupName == nil || testURL == nil {
+			return fmt.Errorf("%w：C 指针不能为空", mobilecore.ErrInvalidArgument)
+		}
+		return mobilecore.DefaultManager.TestProxyGroup(
+			uint64(handle),
+			C.GoString(groupName),
+			C.GoString(testURL),
+			int(timeoutMilliseconds),
+		)
+	})
+}
+
 //export mh_core_close_connection
 func mh_core_close_connection(
 	handle C.uint64_t,

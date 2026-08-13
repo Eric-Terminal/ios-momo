@@ -3,6 +3,8 @@ import SwiftUI
 
 struct SettingsView: View {
     @AppStorage("proxy-stack") private var selectedStack = ProxyStack.system.rawValue
+    @AppStorage("proxy-test-url") private var testURL = "https://www.gstatic.com/generate_204"
+    @AppStorage("proxy-test-timeout") private var testTimeoutMilliseconds = 5_000
 
     var body: some View {
         Form {
@@ -23,6 +25,22 @@ struct SettingsView: View {
             Section("扩展内存预算") {
                 LabeledContent("正常目标", value: "32 MiB")
                 LabeledContent("硬上限", value: "50 MiB")
+            }
+
+            Section("节点测速") {
+                TextField("测速地址", text: $testURL)
+                    .textInputAutocapitalization(.never)
+                    .keyboardType(.URL)
+                    .autocorrectionDisabled()
+                Stepper(
+                    "超时：\(testTimeoutMilliseconds / 1_000) 秒",
+                    value: $testTimeoutMilliseconds,
+                    in: 1_000 ... 30_000,
+                    step: 1_000
+                )
+                Text("测速请求会通过被测节点访问上面的地址。整组测速最多同时测试四个节点。")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
             }
         }
         .navigationTitle("设置")

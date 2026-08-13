@@ -99,6 +99,30 @@ func TestCopyJSONMetricsAndRejectUnknownSection(t *testing.T) {
 	}
 }
 
+func TestDelayTestArguments(t *testing.T) {
+	for _, testCase := range []struct {
+		name    string
+		url     string
+		timeout int
+		valid   bool
+	}{
+		{name: "HTTPS", url: "https://example.com/generate_204", timeout: 5_000, valid: true},
+		{name: "非 HTTP", url: "file:///tmp/probe", timeout: 5_000},
+		{name: "缺少主机", url: "https:///probe", timeout: 5_000},
+		{name: "超时过短", url: "https://example.com/generate_204", timeout: 100},
+	} {
+		t.Run(testCase.name, func(t *testing.T) {
+			err := validateTestURL(testCase.url, testCase.timeout)
+			if testCase.valid && err != nil {
+				t.Fatalf("期望测速参数有效，实际为：%v", err)
+			}
+			if !testCase.valid && !errors.Is(err, ErrInvalidArgument) {
+				t.Fatalf("期望拒绝测速参数，实际为：%v", err)
+			}
+		})
+	}
+}
+
 func writeTestConfig(t *testing.T) (string, string) {
 	t.Helper()
 	configDirectory := t.TempDir()

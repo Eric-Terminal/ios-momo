@@ -66,6 +66,8 @@ struct ProxyGroupsView: View {
 
 private struct ProxyGroupDetailView: View {
     @Environment(TunnelController.self) private var tunnelController
+    @AppStorage("proxy-test-url") private var testURL = "https://www.gstatic.com/generate_204"
+    @AppStorage("proxy-test-timeout") private var testTimeoutMilliseconds = 5_000
     let groupName: String
     @State private var searchText = ""
 
@@ -101,7 +103,13 @@ private struct ProxyGroupDetailView: View {
                             .foregroundStyle(.secondary)
                     }
                     Spacer()
-                    if node.delay > 0 {
+                    if tunnelController.isTestingProxy(
+                        groupName: groupName,
+                        proxyName: node.name
+                    ) {
+                        ProgressView()
+                            .controlSize(.small)
+                    } else if node.delay > 0 {
                         Text("\(node.delay) ms")
                             .font(.caption.monospacedDigit())
                             .foregroundStyle(node.alive ? .green : .red)
@@ -110,12 +118,47 @@ private struct ProxyGroupDetailView: View {
                 .contentShape(Rectangle())
             }
             .disabled(group?.selectable != true)
+            .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                Button {
+                    Task {
+                        await tunnelController.testProxy(
+                            groupName: groupName,
+                            proxyName: node.name,
+                            testURL: testURL,
+                            timeoutMilliseconds: Int32(testTimeoutMilliseconds)
+                        )
+                    }
+                } label: {
+                    Label("测速", systemImage: "gauge.with.dots.needle.33percent")
+                }
+                .tint(.blue)
+            }
         }
         .navigationTitle(groupName)
         .navigationBarTitleDisplayMode(.inline)
         .searchable(text: $searchText, prompt: "搜索节点")
         .refreshable {
             await tunnelController.refreshProxyGroups()
+        }
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    Task {
+                        await tunnelController.testProxyGroup(
+                            groupName: groupName,
+                            testURL: testURL,
+                            timeoutMilliseconds: Int32(testTimeoutMilliseconds)
+                        )
+                    }
+                } label: {
+                    if tunnelController.testingProxyGroupNames.contains(groupName) {
+                        ProgressView()
+                    } else {
+                        Label("全部测速", systemImage: "gauge.with.dots.needle.50percent")
+                    }
+                }
+                .disabled(tunnelController.testingProxyGroupNames.contains(groupName))
+            }
         }
     }
 }

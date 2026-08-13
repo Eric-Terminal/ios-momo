@@ -114,6 +114,26 @@ private struct RecordingBackend: MihomoCoreBackend {
         recorder.append("select:\(handle):\(groupName):\(proxyName)")
     }
 
+    func testProxy(
+        handle: UInt64,
+        groupName: String,
+        proxyName: String,
+        testURL: String,
+        timeoutMilliseconds: Int32
+    ) throws -> UInt16 {
+        recorder.append("test:\(handle):\(groupName):\(proxyName)")
+        return 20
+    }
+
+    func testProxyGroup(
+        handle: UInt64,
+        groupName: String,
+        testURL: String,
+        timeoutMilliseconds: Int32
+    ) throws {
+        recorder.append("test-group:\(handle):\(groupName)")
+    }
+
     func closeConnection(handle: UInt64, connectionID: String) throws {
         recorder.append("close:\(handle):\(connectionID)")
     }

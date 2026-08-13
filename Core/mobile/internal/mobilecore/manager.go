@@ -1,10 +1,12 @@
 package mobilecore
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -401,6 +403,95 @@ func (m *Manager) SelectProxy(handle uint64, groupName string, proxyName string)
 	return nil
 }
 
+func (m *Manager) TestProxy(
+	handle uint64,
+	groupName string,
+	proxyName string,
+	testURL string,
+	timeoutMilliseconds int,
+) (uint16, error) {
+	m.mutex.Lock()
+	defer m.mutex.Unlock()
+
+	if _, err := m.requireRunning(handle); err != nil {
+		return 0, err
+	}
+	group, err := findProxyGroup(groupName)
+	if err != nil {
+		return 0, err
+	}
+	for _, proxy := range group.Proxies() {
+		if proxy.Name() == proxyName {
+			return testProxyURL(proxy, testURL, timeoutMilliseconds)
+		}
+	}
+	return 0, fmt.Errorf("%w：代理组 %s 中没有节点 %s", ErrNotFound, groupName, proxyName)
+}
+
+func (m *Manager) TestProxyGroup(
+	handle uint64,
+	groupName string,
+	testURL string,
+	timeoutMilliseconds int,
+) error {
+	m.mutex.Lock()
+	defer m.mutex.Unlock()
+
+	if _, err := m.requireRunning(handle); err != nil {
+		return err
+	}
+	group, err := findProxyGroup(groupName)
+	if err != nil {
+		return err
+	}
+	if err := validateTestURL(testURL, timeoutMilliseconds); err != nil {
+		return err
+	}
+	proxies := group.Proxies()
+	if len(proxies) == 0 {
+		return fmt.Errorf("%w：代理组 %s 没有可测速节点", ErrNotFound, groupName)
+	}
+	if len(proxies) > 512 {
+		proxies = proxies[:512]
+	}
+
+	// 桌面 Core 会同时测试整组节点；扩展内存预算很紧，固定四个 worker 控制握手峰值。
+	jobs := make(chan C.Proxy)
+	results := make(chan error, len(proxies))
+	workerCount := min(4, len(proxies))
+	var workers sync.WaitGroup
+	for range workerCount {
+		workers.Add(1)
+		go func() {
+			defer workers.Done()
+			for proxy := range jobs {
+				_, testError := testProxyURL(proxy, testURL, timeoutMilliseconds)
+				results <- testError
+			}
+		}()
+	}
+	for _, proxy := range proxies {
+		jobs <- proxy
+	}
+	close(jobs)
+	workers.Wait()
+	close(results)
+
+	successCount := 0
+	var lastError error
+	for testError := range results {
+		if testError == nil {
+			successCount++
+		} else {
+			lastError = testError
+		}
+	}
+	if successCount == 0 {
+		return fmt.Errorf("整组测速全部失败：%w", lastError)
+	}
+	return nil
+}
+
 func (m *Manager) CloseConnection(handle uint64, connectionID string) error {
 	m.mutex.Lock()
 	defer m.mutex.Unlock()
@@ -693,6 +784,51 @@ func (m *Manager) requireRunning(handle uint64) (*instance, error) {
 		return nil, fmt.Errorf("%w：当前状态为 %s", ErrInvalidState, current.state)
 	}
 	return current, nil
+}
+
+func findProxyGroup(groupName string) (outboundgroup.ProxyGroup, error) {
+	proxy, exists := tunnel.Proxies()[groupName]
+	if !exists {
+		return nil, fmt.Errorf("%w：代理组 %s", ErrNotFound, groupName)
+	}
+	group, isGroup := proxy.Adapter().(outboundgroup.ProxyGroup)
+	if !isGroup {
+		return nil, fmt.Errorf("%w：%s 不是代理组", ErrInvalidArgument, groupName)
+	}
+	return group, nil
+}
+
+func testProxyURL(proxy C.Proxy, testURL string, timeoutMilliseconds int) (uint16, error) {
+	if err := validateTestURL(testURL, timeoutMilliseconds); err != nil {
+		return 0, err
+	}
+	ctx, cancel := context.WithTimeout(
+		context.Background(),
+		time.Duration(timeoutMilliseconds)*time.Millisecond,
+	)
+	defer cancel()
+	delay, err := proxy.URLTest(ctx, testURL, nil)
+	if err != nil {
+		return 0, err
+	}
+	if delay == 0 {
+		return 0, errors.New("测速没有返回有效延迟")
+	}
+	return delay, nil
+}
+
+func validateTestURL(testURL string, timeoutMilliseconds int) error {
+	if len(testURL) == 0 || len(testURL) > 2_048 {
+		return fmt.Errorf("%w：测速地址长度无效", ErrInvalidArgument)
+	}
+	parsedURL, err := url.ParseRequestURI(testURL)
+	if err != nil || parsedURL.Host == "" || (parsedURL.Scheme != "http" && parsedURL.Scheme != "https") {
+		return fmt.Errorf("%w：测速地址必须是 HTTP 或 HTTPS URL", ErrInvalidArgument)
+	}
+	if timeoutMilliseconds < 500 || timeoutMilliseconds > 30_000 {
+		return fmt.Errorf("%w：测速超时必须处于 500–30000 毫秒", ErrInvalidArgument)
+	}
+	return nil
 }
 
 func validateConfigPath(configDirectory string, configPath string) (string, string, error) {

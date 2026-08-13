@@ -8,7 +8,9 @@ func tunnelMessageRoundTrip() throws {
         command: .rules,
         offset: 200,
         limit: 100,
-        generation: "generation-2"
+        generation: "generation-2",
+        testURL: "https://example.com/generate_204",
+        timeoutMilliseconds: 5_000
     )
     let data = try JSONEncoder().encode(request)
 

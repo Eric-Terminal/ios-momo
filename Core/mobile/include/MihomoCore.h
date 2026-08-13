@@ -80,6 +80,27 @@ MHCoreResult mh_core_select_proxy(
     int32_t error_capacity
 );
 
+MHCoreResult mh_core_test_proxy(
+    MHCoreHandle handle,
+    const char *group_name,
+    const char *proxy_name,
+    const char *test_url,
+    int32_t timeout_milliseconds,
+    uint16_t *out_delay,
+    char *error_buffer,
+    int32_t error_capacity
+);
+
+// 整组测速在移动桥内固定最多四路并发，避免节点握手造成扩展内存尖峰。
+MHCoreResult mh_core_test_proxy_group(
+    MHCoreHandle handle,
+    const char *group_name,
+    const char *test_url,
+    int32_t timeout_milliseconds,
+    char *error_buffer,
+    int32_t error_capacity
+);
+
 MHCoreResult mh_core_close_connection(
     MHCoreHandle handle,
     const char *connection_id,

@@ -43,6 +43,8 @@ final class TunnelController {
     )
     private(set) var rules = MihomoRulesPage(total: 0, offset: 0, rules: [])
     private(set) var logs = MihomoLogsPage(total: 0, offset: 0, logs: [])
+    private(set) var testingProxyKeys: Set<String> = []
+    private(set) var testingProxyGroupNames: Set<String> = []
     private var manager: NETunnelProviderManager?
     private var statusObserver: NSObjectProtocol?
 
@@ -171,6 +173,67 @@ final class TunnelController {
         }
     }
 
+    func testProxy(
+        groupName: String,
+        proxyName: String,
+        testURL: String,
+        timeoutMilliseconds: Int32
+    ) async {
+        let key = proxyTestKey(groupName: groupName, proxyName: proxyName)
+        guard testingProxyKeys.insert(key).inserted else { return }
+        defer { testingProxyKeys.remove(key) }
+        await performControlRequest {
+            _ = try await decodeResponse(
+                TunnelMessageRequest(
+                    command: .testProxy,
+                    groupName: groupName,
+                    proxyName: proxyName,
+                    testURL: testURL,
+                    timeoutMilliseconds: timeoutMilliseconds
+                ),
+                as: MihomoDelayTestResult.self
+            )
+            proxyGroups = try await decodeResponse(
+                TunnelMessageRequest(command: .proxies),
+                as: MihomoProxyGroupsSnapshot.self
+            ).groups
+        }
+    }
+
+    func testProxyGroup(
+        groupName: String,
+        testURL: String,
+        timeoutMilliseconds: Int32
+    ) async {
+        guard testingProxyGroupNames.insert(groupName).inserted else { return }
+        defer { testingProxyGroupNames.remove(groupName) }
+        await performControlRequest {
+            let response = try await send(
+                TunnelMessageRequest(
+                    command: .testProxyGroup,
+                    groupName: groupName,
+                    testURL: testURL,
+                    timeoutMilliseconds: timeoutMilliseconds
+                )
+            )
+            if let remoteError = try? JSONDecoder().decode(
+                TunnelMessageErrorResponse.self,
+                from: response
+            ) {
+                throw ProductConfigurationError.providerMessage(remoteError.error)
+            }
+            proxyGroups = try await decodeResponse(
+                TunnelMessageRequest(command: .proxies),
+                as: MihomoProxyGroupsSnapshot.self
+            ).groups
+        }
+    }
+
+    func isTestingProxy(groupName: String, proxyName: String) -> Bool {
+        testingProxyGroupNames.contains(groupName)
+            || testingProxyKeys.contains(proxyTestKey(groupName: groupName, proxyName: proxyName))
+    }
+
     func closeConnection(id: String) async {
         await performControlRequest {
             _ = try await send(
@@ -206,6 +269,10 @@ final class TunnelController {
             return false
         }
         return tunnelProtocol.providerBundleIdentifier == expectedIdentifier
+    }
+
+    private func proxyTestKey(groupName: String, proxyName: String) -> String {
+        "\(groupName)\u{0}\(proxyName)"
     }
 
     private func observeStatusChanges() {

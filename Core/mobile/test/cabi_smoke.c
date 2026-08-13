@@ -87,6 +87,12 @@ int main(int argc, char **argv) {
         "json-invalid-section",
         error
     );
+    require_result(
+        mh_core_test_proxy(handle, "节点选择", NULL, "https://example.com", 5000, NULL, error, sizeof(error)),
+        MHCoreResultInvalidArgument,
+        "test-proxy-invalid-pointer",
+        error
+    );
 
     int packet_bridge[2] = {-1, -1};
     if (socketpair(AF_UNIX, SOCK_DGRAM, 0, packet_bridge) != 0) {

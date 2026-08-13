@@ -151,6 +151,38 @@ final class PacketTunnelProvider: NEPacketTunnelProvider, @unchecked Sendable {
                     }
                     try await lifecycle.selectProxy(groupName: groupName, proxyName: proxyName)
                     response = Data("{\"ok\":true}".utf8)
+                case .testProxy:
+                    guard let groupName = request.groupName,
+                          let proxyName = request.proxyName,
+                          let testURL = request.testURL,
+                          let timeoutMilliseconds = request.timeoutMilliseconds
+                    else {
+                        throw PacketTunnelError.messageArgumentMissing(
+                            "groupName/proxyName/testURL/timeoutMilliseconds"
+                        )
+                    }
+                    let delay = try await lifecycle.testProxy(
+                        groupName: groupName,
+                        proxyName: proxyName,
+                        testURL: testURL,
+                        timeoutMilliseconds: timeoutMilliseconds
+                    )
+                    response = try JSONEncoder().encode(MihomoDelayTestResult(delay: delay))
+                case .testProxyGroup:
+                    guard let groupName = request.groupName,
+                          let testURL = request.testURL,
+                          let timeoutMilliseconds = request.timeoutMilliseconds
+                    else {
+                        throw PacketTunnelError.messageArgumentMissing(
+                            "groupName/testURL/timeoutMilliseconds"
+                        )
+                    }
+                    try await lifecycle.testProxyGroup(
+                        groupName: groupName,
+                        testURL: testURL,
+                        timeoutMilliseconds: timeoutMilliseconds
+                    )
+                    response = Data("{\"ok\":true}".utf8)
                 case .closeConnection:
                     guard let connectionID = request.connectionID else {
                         throw PacketTunnelError.messageArgumentMissing("connectionID")

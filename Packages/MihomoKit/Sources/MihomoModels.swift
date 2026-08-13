@@ -49,6 +49,14 @@ public struct MihomoProxyNode: Codable, Equatable, Identifiable, Sendable {
     public let delay: UInt16
 }
 
+public struct MihomoDelayTestResult: Codable, Equatable, Sendable {
+    public let delay: UInt16
+
+    public init(delay: UInt16) {
+        self.delay = delay
+    }
+}
+
 public struct MihomoConnectionsSnapshot: Codable, Equatable, Sendable {
     public let uploadTotal: Int64
     public let downloadTotal: Int64

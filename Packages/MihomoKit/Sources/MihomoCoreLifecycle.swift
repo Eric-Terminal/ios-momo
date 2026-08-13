@@ -27,6 +27,19 @@ public protocol MihomoCoreBackend: Sendable {
         limit: Int32
     ) throws -> Data
     func selectProxy(handle: UInt64, groupName: String, proxyName: String) throws
+    func testProxy(
+        handle: UInt64,
+        groupName: String,
+        proxyName: String,
+        testURL: String,
+        timeoutMilliseconds: Int32
+    ) throws -> UInt16
+    func testProxyGroup(
+        handle: UInt64,
+        groupName: String,
+        testURL: String,
+        timeoutMilliseconds: Int32
+    ) throws
     func closeConnection(handle: UInt64, connectionID: String) throws
 }
 
@@ -189,6 +202,43 @@ public actor MihomoCoreLifecycle<Backend: MihomoCoreBackend> {
             throw MihomoCoreLifecycleError.invalidTransition(from: state, operation: "selectProxy")
         }
         try backend.selectProxy(handle: handle, groupName: groupName, proxyName: proxyName)
+    }
+
+    public func testProxy(
+        groupName: String,
+        proxyName: String,
+        testURL: String,
+        timeoutMilliseconds: Int32
+    ) throws -> UInt16 {
+        guard let handle, state == .running else {
+            throw MihomoCoreLifecycleError.invalidTransition(from: state, operation: "testProxy")
+        }
+        return try backend.testProxy(
+            handle: handle,
+            groupName: groupName,
+            proxyName: proxyName,
+            testURL: testURL,
+            timeoutMilliseconds: timeoutMilliseconds
+        )
+    }
+
+    public func testProxyGroup(
+        groupName: String,
+        testURL: String,
+        timeoutMilliseconds: Int32
+    ) throws {
+        guard let handle, state == .running else {
+            throw MihomoCoreLifecycleError.invalidTransition(
+                from: state,
+                operation: "testProxyGroup"
+            )
+        }
+        try backend.testProxyGroup(
+            handle: handle,
+            groupName: groupName,
+            testURL: testURL,
+            timeoutMilliseconds: timeoutMilliseconds
+        )
     }
 
     public func closeConnection(connectionID: String) throws {

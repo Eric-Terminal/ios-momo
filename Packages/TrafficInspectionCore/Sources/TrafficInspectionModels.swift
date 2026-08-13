@@ -62,6 +62,9 @@ public struct TrafficInspectionPolicy: Codable, Equatable, Sendable {
 
     private static func matches(_ host: String, pattern: String) -> Bool {
         if pattern == "*" { return true }
+        if pattern.contains("*") || pattern.contains("?") {
+            return matchesWildcard(host, pattern: pattern)
+        }
         if pattern.hasPrefix("*.") {
             let suffix = String(pattern.dropFirst(2))
             return host.hasSuffix(".\(suffix)")
@@ -71,6 +74,28 @@ public struct TrafficInspectionPolicy: Codable, Equatable, Sendable {
             return host == suffix || host.hasSuffix(".\(suffix)")
         }
         return host == pattern
+    }
+
+    private static func matchesWildcard(_ host: String, pattern: String) -> Bool {
+        let hostCharacters = Array(host)
+        let patternCharacters = Array(pattern)
+        var previous = Array(repeating: false, count: hostCharacters.count + 1)
+        previous[0] = true
+        for token in patternCharacters {
+            var current = Array(repeating: false, count: hostCharacters.count + 1)
+            if token == "*" {
+                current[0] = previous[0]
+                for index in hostCharacters.indices {
+                    current[index + 1] = previous[index + 1] || current[index]
+                }
+            } else {
+                for index in hostCharacters.indices where token == "?" || token == hostCharacters[index] {
+                    current[index + 1] = previous[index]
+                }
+            }
+            previous = current
+        }
+        return previous[hostCharacters.count]
     }
 }
 
@@ -98,17 +123,20 @@ public struct TrafficInspectionAuthority: Codable, Equatable, Sendable {
 
 public struct TrafficInspectionRuntimeConfiguration: Codable, Equatable, Sendable {
     public let policy: TrafficInspectionPolicy
+    public let rewrite: TrafficRewriteRuntimeConfiguration
     public let caCertificateDER: Data?
     public let caPrivateKeyDER: Data?
     public let storageDirectory: String
 
     public init(
         policy: TrafficInspectionPolicy,
+        rewrite: TrafficRewriteRuntimeConfiguration = .disabled,
         caCertificateDER: Data?,
         caPrivateKeyDER: Data?,
         storageDirectory: String
     ) {
         self.policy = policy
+        self.rewrite = rewrite
         self.caCertificateDER = caCertificateDER
         self.caPrivateKeyDER = caPrivateKeyDER
         self.storageDirectory = storageDirectory
@@ -135,6 +163,9 @@ public struct TrafficInspectionSession: Codable, Equatable, Identifiable, Sendab
     public let responseBodyFile: String?
     public let requestBodyTruncated: Bool
     public let responseBodyTruncated: Bool
+    public let rewriteRules: [String]?
+    public let rewriteNotes: [String]?
+    public let rewriteError: String?
 
     enum CodingKeys: String, CodingKey {
         case id, startedAt, completedAt, method, scheme, host, path, statusCode
@@ -142,6 +173,7 @@ public struct TrafficInspectionSession: Codable, Equatable, Identifiable, Sendab
         case requestBytes, responseBytes, durationMilliseconds, error
         case requestHeaders, responseHeaders, requestBodyFile, responseBodyFile
         case requestBodyTruncated, responseBodyTruncated
+        case rewriteRules, rewriteNotes, rewriteError
     }
 }
 
@@ -163,18 +195,33 @@ public struct TrafficInspectionStatus: Codable, Equatable, Sendable {
     public let activeSessions: Int
     public let capturedSessions: Int
     public let bodyCaptureEnabled: Bool
+    public let rewriteEnabled: Bool?
+    public let rewriteGroups: Int?
+    public let rewriteRules: Int?
+    public let rewriteBodyEnabled: Bool?
+    public let rewriteError: String?
 
     public init(
         enabled: Bool,
         pressureLevel: Int,
         activeSessions: Int,
         capturedSessions: Int,
-        bodyCaptureEnabled: Bool
+        bodyCaptureEnabled: Bool,
+        rewriteEnabled: Bool? = nil,
+        rewriteGroups: Int? = nil,
+        rewriteRules: Int? = nil,
+        rewriteBodyEnabled: Bool? = nil,
+        rewriteError: String? = nil
     ) {
         self.enabled = enabled
         self.pressureLevel = pressureLevel
         self.activeSessions = activeSessions
         self.capturedSessions = capturedSessions
         self.bodyCaptureEnabled = bodyCaptureEnabled
+        self.rewriteEnabled = rewriteEnabled
+        self.rewriteGroups = rewriteGroups
+        self.rewriteRules = rewriteRules
+        self.rewriteBodyEnabled = rewriteBodyEnabled
+        self.rewriteError = rewriteError
     }
 }

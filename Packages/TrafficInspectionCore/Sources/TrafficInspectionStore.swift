@@ -45,6 +45,48 @@ public actor TrafficInspectionStore {
         )
     }
 
+    public func loadRewriteGroups() throws -> [TrafficRewriteGroup] {
+        let url = rootURL.appendingPathComponent("rewrite-groups.json")
+        guard fileManager.fileExists(atPath: url.path) else { return [] }
+        return try decoder.decode([TrafficRewriteGroup].self, from: Data(contentsOf: url))
+    }
+
+    public func saveRewriteGroups(_ groups: [TrafficRewriteGroup]) throws {
+        guard groups.count <= 64 else {
+            throw TrafficInspectionStoreError.invalidRewriteGroups("重写组不能超过 64 个。")
+        }
+        var seen = Set<String>()
+        var ruleCount = 0
+        var scriptBytes = 0
+        for group in groups {
+            guard seen.insert(group.id).inserted else {
+                throw TrafficInspectionStoreError.invalidRewriteGroups("重写组标识重复：\(group.id)")
+            }
+            guard group.source.lengthOfBytes(using: .utf8) <= SurgeModuleCompiler.maximumSourceBytes else {
+                throw TrafficInspectionStoreError.invalidRewriteGroups("重写组“\(group.name)”超过源码上限。")
+            }
+            ruleCount += group.rules.count
+            scriptBytes += group.rules.reduce(into: 0) { total, rule in
+                total += rule.script?.lengthOfBytes(using: .utf8) ?? 0
+            }
+        }
+        guard ruleCount <= SurgeModuleCompiler.maximumRules else {
+            throw TrafficInspectionStoreError.invalidRewriteGroups("全部重写规则不能超过 512 条。")
+        }
+        guard scriptBytes <= 512 * 1_024 else {
+            throw TrafficInspectionStoreError.invalidRewriteGroups("全部 JavaScript 不能超过 512 KiB。")
+        }
+        try prepareDirectory()
+        let data = try encoder.encode(groups)
+        guard data.count <= 2 * 1_048_576 else {
+            throw TrafficInspectionStoreError.invalidRewriteGroups("重写组存储超过 2 MiB。")
+        }
+        try data.write(
+            to: rootURL.appendingPathComponent("rewrite-groups.json"),
+            options: [.atomic, .completeFileProtectionUnlessOpen]
+        )
+    }
+
     public func loadAuthority() throws -> TrafficInspectionAuthority? {
         let url = rootURL.appendingPathComponent("authority.json")
         guard fileManager.fileExists(atPath: url.path) else { return nil }
@@ -93,11 +135,15 @@ public actor TrafficInspectionStore {
 
     public func runtimeConfigurationData() throws -> Data {
         let policy = try loadPolicy()
+        let rewrite = TrafficRewriteRuntimeConfiguration(
+            groups: try loadRewriteGroups().map(\.runtimeGroup)
+        )
         let authority = try loadAuthority()
-        let privateKey = policy.enabled
+        let requiresAuthority = policy.enabled || rewrite.requiresCertificateAuthority
+        let privateKey = requiresAuthority
             ? try secrets.loadPrivateKey(accessGroup: accessGroup)
             : nil
-        if policy.enabled, (authority == nil || privateKey == nil) {
+        if requiresAuthority, (authority == nil || privateKey == nil) {
             throw TrafficInspectionStoreError.authorityMissing
         }
         try prepareDirectory()
@@ -107,7 +153,8 @@ public actor TrafficInspectionStore {
         )
         let configuration = TrafficInspectionRuntimeConfiguration(
             policy: policy,
-            caCertificateDER: policy.enabled ? authority?.certificateDER : nil,
+            rewrite: rewrite,
+            caCertificateDER: requiresAuthority ? authority?.certificateDER : nil,
             caPrivateKeyDER: privateKey,
             storageDirectory: sessionsDirectoryURL.path
         )
@@ -131,11 +178,14 @@ public actor TrafficInspectionStore {
 
 public enum TrafficInspectionStoreError: LocalizedError {
     case authorityMissing
+    case invalidRewriteGroups(String)
 
     public var errorDescription: String? {
         switch self {
         case .authorityMissing:
-            "HTTPS 解密已启用，但本机 CA 或其共享钥匙串私钥不存在。"
+            "HTTPS 解密或 HTTPS 重写已启用，但本机 CA 或其共享钥匙串私钥不存在。"
+        case let .invalidRewriteGroups(message):
+            message
         }
     }
 }

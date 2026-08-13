@@ -5,11 +5,6 @@ script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 project_dir=$(CDPATH= cd -- "$script_dir/.." && pwd)
 . "$project_dir/Core/VERSION"
 
-if [ -n "$(git -C "$project_dir" remote)" ]; then
-    echo "隐私检查失败：本地私有仓库不允许配置 Git 远程。" >&2
-    exit 1
-fi
-
 for forbidden_path in \
     Config/Local.xcconfig \
     PLAN.md \
@@ -77,4 +72,4 @@ then
     exit 1
 fi
 
-echo "本地私有仓库完整验收通过。"
+echo "源码仓库完整验收通过。"

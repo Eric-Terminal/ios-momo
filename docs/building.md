@@ -48,7 +48,7 @@ xcodebuild -project ClashVergeIOS.xcodeproj \
 ./scripts/verify-local.sh
 ```
 
-验收脚本还会运行 Go race 测试、生成第三方许可证归档，并确认工作区没有 Git 远程或误跟踪本机文件。
+验收脚本还会运行 Go race 测试、生成第三方许可证归档，并确认工作区没有误跟踪本机签名、规划或真机验证文件。
 
 ## 本机签名
 

@@ -1,8 +1,10 @@
 # Clash Verge iOS
 
-一个仅供本地私有开发的原生 SwiftUI + Network Extension iOS Clash/Mihomo 客户端。主 App 负责 YAML、Merge、JavaScript 和远程 Provider 预处理，Packet Tunnel Extension 只加载规范化运行包，并以 50 MiB 作为设计硬上限。
+一个开源的原生 SwiftUI + Network Extension iOS Clash/Mihomo 客户端。主 App 负责 YAML、Merge、JavaScript 和远程 Provider 预处理，Packet Tunnel Extension 只加载规范化运行包，并以 50 MiB 作为设计硬上限。
 
-> 当前仓库不得创建远程、推送、公开或向第三方分发源码与安装包。固定的 mihomo `v1.19.29` 使用 GPL-3.0；分发前必须先完成独立的许可证与法律审查。详见 [私密开发与许可证](docs/private-development.md)。
+项目源码按 GPL-3.0-only 发布，固定的 mihomo `v1.19.29` 同样使用 GPL-3.0。当前只发布源码，不提供 IPA、TestFlight 或其他二进制；二进制分发前仍须单独审查 GPLv3、Apple 条款与非公开 API。详见 [安全与许可证](docs/security-and-licenses.md)。
+
+日常开发位于 `Alpha` 分支，经过完整本地验收的稳定快照位于 `Meta` 分支。
 
 ## 构成
 
@@ -39,7 +41,7 @@ xcodebuild -project ClashVergeIOS.xcodeproj \
 ./scripts/verify-local.sh
 ```
 
-该脚本会拒绝存在 Git 远程的工作区，并依次验证 Go、Swift、C ABI、XCFramework、模拟器与 iOS Device SDK 无签名构建，以及第三方许可证归档。具体环境与签名配置见 [构建说明](docs/building.md)。
+该脚本会依次验证 Go、Swift、C ABI、XCFramework、模拟器与 iOS Device SDK 无签名构建，以及第三方许可证归档和本机敏感文件边界。具体环境与签名配置见 [构建说明](docs/building.md)。
 
 ## 当前验证边界
 

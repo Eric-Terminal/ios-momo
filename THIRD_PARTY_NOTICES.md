@@ -10,7 +10,7 @@
 - 许可证：GNU General Public License v3.0
 - 原文：<https://github.com/MetaCubeX/mihomo/blob/v1.19.29/LICENSE>
 
-本地构建会重放 `Core/patches/` 中的移动端修改，并把 core 静态打入 XCFramework。未经独立许可证与法律审查，不得向第三方分发源码或二进制。
+本地构建会重放 `Core/patches/` 中的移动端修改，并把 core 静态打入 XCFramework。源码发布遵守 GPL-3.0；二进制分发还需要独立审查 Apple 平台条款与完整的许可证履行方式。
 
 ## Yams 与 libYAML
 

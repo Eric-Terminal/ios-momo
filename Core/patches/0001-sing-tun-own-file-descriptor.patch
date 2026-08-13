@@ -1,0 +1,91 @@
+diff --git a/listener/sing_tun/fd_ownership_unix.go b/listener/sing_tun/fd_ownership_unix.go
+new file mode 100644
+index 0000000..ae0be25
+--- /dev/null
++++ b/listener/sing_tun/fd_ownership_unix.go
+@@ -0,0 +1,9 @@
++//go:build !windows
++
++package sing_tun
++
++import "golang.org/x/sys/unix"
++
++func closeOwnedFileDescriptor(fileDescriptor int) {
++	_ = unix.Close(fileDescriptor)
++}
+diff --git a/listener/sing_tun/fd_ownership_unix_test.go b/listener/sing_tun/fd_ownership_unix_test.go
+new file mode 100644
+index 0000000..de4653a
+--- /dev/null
++++ b/listener/sing_tun/fd_ownership_unix_test.go
+@@ -0,0 +1,31 @@
++//go:build !windows
++
++package sing_tun_test
++
++import (
++	"errors"
++	"os"
++	"testing"
++
++	"github.com/metacubex/mihomo/listener/config"
++	singtun "github.com/metacubex/mihomo/listener/sing_tun"
++	"github.com/metacubex/mihomo/tunnel"
++	"github.com/stretchr/testify/require"
++	"golang.org/x/sys/unix"
++)
++
++func TestNewClosesOwnedFileDescriptorOnEarlyFailure(t *testing.T) {
++	readFile, writeFile, err := os.Pipe()
++	require.NoError(t, err)
++	defer writeFile.Close()
++
++	fileDescriptor := int(readFile.Fd())
++	_, err = singtun.New(config.Tun{
++		FileDescriptor: fileDescriptor,
++		DNSHijack:      []string{"不是有效的地址"},
++	}, tunnel.Tunnel)
++	require.Error(t, err)
++
++	_, descriptorError := unix.FcntlInt(uintptr(fileDescriptor), unix.F_GETFD, 0)
++	require.True(t, errors.Is(descriptorError, unix.EBADF))
++}
+diff --git a/listener/sing_tun/fd_ownership_windows.go b/listener/sing_tun/fd_ownership_windows.go
+new file mode 100644
+index 0000000..2040bef
+--- /dev/null
++++ b/listener/sing_tun/fd_ownership_windows.go
+@@ -0,0 +1,6 @@
++//go:build windows
++
++package sing_tun
++
++// Windows 的 TUN 实现不接受外部 POSIX fd；保留空实现只为维持跨平台编译。
++func closeOwnedFileDescriptor(fileDescriptor int) {}
+diff --git a/listener/sing_tun/server.go b/listener/sing_tun/server.go
+index 3e5ef59..e9fbb4d 100644
+--- a/listener/sing_tun/server.go
++++ b/listener/sing_tun/server.go
+@@ -134,6 +134,13 @@ func checkTunName(tunName string) (ok bool) {
+ }
+ 
+ func New(options LC.Tun, tunnel C.Tunnel, additions ...inbound.Addition) (l *Listener, err error) {
++	ownsFileDescriptor := options.FileDescriptor > 0
++	defer func() {
++		if err != nil && ownsFileDescriptor {
++			closeOwnedFileDescriptor(options.FileDescriptor)
++		}
++	}()
++
+ 	if len(additions) == 0 {
+ 		additions = []inbound.Addition{
+ 			inbound.WithInName("DEFAULT-TUN"),
+@@ -499,6 +506,8 @@ func New(options LC.Tun, tunnel C.Tunnel, additions ...inbound.Addition) (l *Lis
+ 		EnforceBindInterface:   EnforceBindInterface,
+ 	}
+ 	l.tunIf = tunIf
++	// 从这一刻起 NativeTun.Close 负责关闭 fd，入口处的失败清理不能再碰它。
++	ownsFileDescriptor = false
+ 
+ 	tunStack, err := tun.NewStack(strings.ToLower(options.Stack.String()), stackOptions)
+ 	if err != nil {

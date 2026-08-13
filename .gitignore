@@ -17,6 +17,7 @@ Config/Local.xcconfig
 Vendor/
 Artifacts/
 Frameworks/MihomoCore.xcframework
+Core/mobile/build/
 
 # 本项目的临时规划与恢复日志
 PLAN.md

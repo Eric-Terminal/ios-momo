@@ -1,0 +1,99 @@
+#ifndef MIHOMO_CORE_H
+#define MIHOMO_CORE_H
+
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef uint64_t MHCoreHandle;
+
+typedef enum MHCoreResult {
+    MHCoreResultOK = 0,
+    MHCoreResultInvalidArgument = 1,
+    MHCoreResultInvalidState = 2,
+    MHCoreResultBusy = 3,
+    MHCoreResultConfigError = 4,
+    MHCoreResultNotFound = 5,
+    MHCoreResultBufferTooSmall = 6,
+    MHCoreResultCoreError = 7,
+    MHCoreResultPanic = 99,
+} MHCoreResult;
+
+typedef enum MHCoreStack {
+    MHCoreStackSystem = 0,
+    MHCoreStackMixed = 1,
+    MHCoreStackGVisor = 2,
+} MHCoreStack;
+
+MHCoreResult mh_core_create(
+    const char *config_directory,
+    const char *config_path,
+    int64_t memory_limit_bytes,
+    int32_t gc_percent,
+    MHCoreHandle *out_handle,
+    char *error_buffer,
+    int32_t error_capacity
+);
+
+// Core 会在内部 dup tunnel_file_descriptor；调用方始终保留传入 fd 的所有权。
+MHCoreResult mh_core_start(
+    MHCoreHandle handle,
+    int32_t tunnel_file_descriptor,
+    MHCoreStack stack,
+    uint32_t mtu,
+    char *error_buffer,
+    int32_t error_capacity
+);
+
+MHCoreResult mh_core_reload(
+    MHCoreHandle handle,
+    const char *config_directory,
+    const char *config_path,
+    char *error_buffer,
+    int32_t error_capacity
+);
+
+MHCoreResult mh_core_stop(MHCoreHandle handle, char *error_buffer, int32_t error_capacity);
+MHCoreResult mh_core_destroy(MHCoreHandle handle, char *error_buffer, int32_t error_capacity);
+
+MHCoreResult mh_core_select_proxy(
+    MHCoreHandle handle,
+    const char *group_name,
+    const char *proxy_name,
+    char *error_buffer,
+    int32_t error_capacity
+);
+
+MHCoreResult mh_core_close_connection(
+    MHCoreHandle handle,
+    const char *connection_id,
+    char *error_buffer,
+    int32_t error_capacity
+);
+
+// buffer 为空或容量不足时返回 BufferTooSmall，并通过 out_length 告知所需 JSON 字节数。
+MHCoreResult mh_core_copy_snapshot(
+    MHCoreHandle handle,
+    uint8_t *buffer,
+    int32_t capacity,
+    int32_t *out_length,
+    char *error_buffer,
+    int32_t error_capacity
+);
+
+MHCoreResult mh_core_trim_memory(MHCoreHandle handle, char *error_buffer, int32_t error_capacity);
+
+MHCoreResult mh_core_set_memory_limit(
+    MHCoreHandle handle,
+    int64_t memory_limit_bytes,
+    char *error_buffer,
+    int32_t error_capacity
+);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif

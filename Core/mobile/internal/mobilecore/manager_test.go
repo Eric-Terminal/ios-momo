@@ -1,0 +1,80 @@
+package mobilecore
+
+import (
+	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+func TestCreateSnapshotAndDestroy(t *testing.T) {
+	configDirectory, configPath := writeTestConfig(t)
+	manager := NewManager()
+	handle, err := manager.Create(configDirectory, configPath, 128*1_048_576, 100)
+	if err != nil {
+		t.Fatalf("创建 Core：%v", err)
+	}
+
+	snapshotData, err := manager.Snapshot(handle)
+	if err != nil {
+		t.Fatalf("读取快照：%v", err)
+	}
+	var snapshot Snapshot
+	if err := json.Unmarshal(snapshotData, &snapshot); err != nil {
+		t.Fatalf("解析快照：%v", err)
+	}
+	if snapshot.State != StateCreated || snapshot.Handle != handle {
+		t.Fatalf("快照状态不正确：%+v", snapshot)
+	}
+	if err := manager.Destroy(handle); err != nil {
+		t.Fatalf("销毁 Core：%v", err)
+	}
+}
+
+func TestOnlyOneInstanceCanExist(t *testing.T) {
+	configDirectory, configPath := writeTestConfig(t)
+	manager := NewManager()
+	handle, err := manager.Create(configDirectory, configPath, 128*1_048_576, 100)
+	if err != nil {
+		t.Fatalf("创建 Core：%v", err)
+	}
+	defer manager.Destroy(handle)
+
+	_, err = manager.Create(configDirectory, configPath, 128*1_048_576, 100)
+	if !errors.Is(err, ErrBusy) {
+		t.Fatalf("期望返回忙碌错误，实际为：%v", err)
+	}
+}
+
+func TestConfigCannotEscapeContainer(t *testing.T) {
+	configDirectory := t.TempDir()
+	outsideDirectory := t.TempDir()
+	outsidePath := filepath.Join(outsideDirectory, "canonical.json")
+	if err := os.WriteFile(outsidePath, []byte(`{}`), 0o600); err != nil {
+		t.Fatalf("写入测试配置：%v", err)
+	}
+
+	_, _, err := validateConfigPath(configDirectory, outsidePath)
+	if !errors.Is(err, ErrInvalidArgument) {
+		t.Fatalf("期望拒绝越界路径，实际为：%v", err)
+	}
+}
+
+func writeTestConfig(t *testing.T) (string, string) {
+	t.Helper()
+	configDirectory := t.TempDir()
+	configPath := filepath.Join(configDirectory, "canonical.json")
+	configData := []byte(`{
+  "mode": "rule",
+  "log-level": "silent",
+  "proxies": [],
+  "proxy-groups": [],
+  "rules": ["MATCH,DIRECT"],
+  "tun": {"enable": false, "stack": "system"}
+}`)
+	if err := os.WriteFile(configPath, configData, 0o600); err != nil {
+		t.Fatalf("写入测试配置：%v", err)
+	}
+	return configDirectory, configPath
+}

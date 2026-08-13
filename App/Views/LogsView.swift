@@ -1,3 +1,4 @@
+import AppCore
 import MihomoKit
 import SwiftUI
 
@@ -13,6 +14,13 @@ struct LogsView: View {
             (level == "全部" || entry.level == level)
                 && (searchText.isEmpty || entry.message.localizedCaseInsensitiveContains(searchText))
         }
+    }
+
+    private var exportedDiagnostics: String {
+        let lines = filteredLogs.map { entry in
+            "[\(entry.timestamp)] [\(entry.level.uppercased())] \(entry.message)"
+        }
+        return DiagnosticRedactor.redact(lines.joined(separator: "\n"))
     }
 
     var body: some View {
@@ -47,6 +55,15 @@ struct LogsView: View {
         .navigationTitle("日志")
         .searchable(text: $searchText, prompt: "搜索日志")
         .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                ShareLink(
+                    item: exportedDiagnostics,
+                    subject: Text("Clash Verge iOS 脱敏日志")
+                ) {
+                    Label("导出", systemImage: "square.and.arrow.up")
+                }
+                .disabled(filteredLogs.isEmpty)
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 Picker("级别", selection: $level) {
                     ForEach(levels, id: \.self, content: Text.init)

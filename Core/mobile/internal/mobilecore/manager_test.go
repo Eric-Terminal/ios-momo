@@ -99,6 +99,22 @@ func TestCopyJSONMetricsAndRejectUnknownSection(t *testing.T) {
 	}
 }
 
+func TestRuleProviderSnapshotUsesBoundedMetadata(t *testing.T) {
+	data, err := json.Marshal(ruleProvidersSnapshot())
+	if err != nil {
+		t.Fatalf("编码规则 Provider 快照：%v", err)
+	}
+	var snapshot struct {
+		Providers []RuleProviderSnapshot `json:"providers"`
+	}
+	if err := json.Unmarshal(data, &snapshot); err != nil {
+		t.Fatalf("解析规则 Provider 快照：%v", err)
+	}
+	if snapshot.Providers == nil {
+		t.Fatal("规则 Provider 快照必须返回数组而不是 null")
+	}
+}
+
 func TestDelayTestArguments(t *testing.T) {
 	for _, testCase := range []struct {
 		name    string

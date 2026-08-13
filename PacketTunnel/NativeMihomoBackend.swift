@@ -254,6 +254,31 @@ final class NativeMihomoBackend: MihomoCoreBackend, @unchecked Sendable {
         try check(result, errorBuffer: errorBuffer)
     }
 
+    func closeAllConnections(handle: UInt64) throws {
+        var errorBuffer = makeErrorBuffer()
+        let result = errorBuffer.withUnsafeMutableBufferPointer { errorPointer in
+            mh_core_close_all_connections(
+                handle,
+                errorPointer.baseAddress,
+                Int32(errorPointer.count)
+            )
+        }
+        try check(result, errorBuffer: errorBuffer)
+    }
+
+    func setMode(handle: UInt64, mode: MihomoTunnelMode) throws {
+        var errorBuffer = makeErrorBuffer()
+        let result = errorBuffer.withUnsafeMutableBufferPointer { errorPointer in
+            mh_core_set_mode(
+                handle,
+                nativeTunnelMode(mode),
+                errorPointer.baseAddress,
+                Int32(errorPointer.count)
+            )
+        }
+        try check(result, errorBuffer: errorBuffer)
+    }
+
     private func nativeStack(_ stack: ProxyStack) -> MHCoreStack {
         switch stack {
         case .system: MHCoreStackSystem
@@ -269,6 +294,14 @@ final class NativeMihomoBackend: MihomoCoreBackend, @unchecked Sendable {
         }
     }
 
+    private func nativeTunnelMode(_ mode: MihomoTunnelMode) -> MHCoreTunnelMode {
+        switch mode {
+        case .global: MHCoreTunnelModeGlobal
+        case .rule: MHCoreTunnelModeRule
+        case .direct: MHCoreTunnelModeDirect
+        }
+    }
+
     private func nativeJSONSection(_ section: MihomoCoreJSONSection) -> MHCoreJSONSection {
         switch section {
         case .metrics: MHCoreJSONSectionMetrics
@@ -276,6 +309,7 @@ final class NativeMihomoBackend: MihomoCoreBackend, @unchecked Sendable {
         case .connections: MHCoreJSONSectionConnections
         case .rules: MHCoreJSONSectionRules
         case .logs: MHCoreJSONSectionLogs
+        case .ruleProviders: MHCoreJSONSectionRuleProviders
         }
     }
 

@@ -1,3 +1,4 @@
+import MihomoKit
 import RuntimeCore
 import SwiftUI
 
@@ -76,6 +77,24 @@ struct OverviewView: View {
                     "代理栈",
                     value: ProxyStack(rawValue: selectedStack)?.displayName ?? "System"
                 )
+                Picker(
+                    "代理模式",
+                    selection: Binding(
+                        get: {
+                            MihomoTunnelMode(rawValue: tunnelController.metrics?.mode ?? "")
+                                ?? .rule
+                        },
+                        set: { mode in
+                            Task { await tunnelController.setMode(mode) }
+                        }
+                    )
+                ) {
+                    ForEach(MihomoTunnelMode.allCases) { mode in
+                        Text(mode.displayName).tag(mode)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .disabled(tunnelController.status != .connected)
                 if configurationController.isBusy {
                     ProgressView("正在编译")
                 }

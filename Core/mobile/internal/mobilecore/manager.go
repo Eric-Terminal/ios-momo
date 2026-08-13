@@ -53,6 +53,14 @@ const (
 	StackGVisor
 )
 
+type TunnelMode int32
+
+const (
+	TunnelModeGlobal TunnelMode = iota
+	TunnelModeRule
+	TunnelModeDirect
+)
+
 type DataPath int32
 
 const (
@@ -68,6 +76,7 @@ const (
 	JSONSectionConnections
 	JSONSectionRules
 	JSONSectionLogs
+	JSONSectionRuleProviders
 )
 
 type Snapshot struct {
@@ -86,6 +95,7 @@ type Snapshot struct {
 	ActiveConnections int    `json:"activeConnections"`
 	UploadTotal       int64  `json:"uploadTotal"`
 	DownloadTotal     int64  `json:"downloadTotal"`
+	Mode              string `json:"mode"`
 }
 
 type instance struct {
@@ -148,6 +158,13 @@ type LogEntry struct {
 	Timestamp string `json:"timestamp"`
 	Level     string `json:"level"`
 	Message   string `json:"message"`
+}
+
+type RuleProviderSnapshot struct {
+	Name        string `json:"name"`
+	VehicleType string `json:"vehicleType"`
+	Behavior    string `json:"behavior"`
+	Count       int    `json:"count"`
 }
 
 type Manager struct {
@@ -506,6 +523,39 @@ func (m *Manager) CloseConnection(handle uint64, connectionID string) error {
 	return connection.Close()
 }
 
+func (m *Manager) CloseAllConnections(handle uint64) error {
+	m.mutex.Lock()
+	defer m.mutex.Unlock()
+
+	if _, err := m.requireRunning(handle); err != nil {
+		return err
+	}
+	closeAllConnections()
+	return nil
+}
+
+func (m *Manager) SetMode(handle uint64, mode TunnelMode) error {
+	m.mutex.Lock()
+	defer m.mutex.Unlock()
+
+	if _, err := m.requireRunning(handle); err != nil {
+		return err
+	}
+	var mapped tunnel.TunnelMode
+	switch mode {
+	case TunnelModeGlobal:
+		mapped = tunnel.Global
+	case TunnelModeRule:
+		mapped = tunnel.Rule
+	case TunnelModeDirect:
+		mapped = tunnel.Direct
+	default:
+		return fmt.Errorf("%w：未知代理模式 %d", ErrInvalidArgument, mode)
+	}
+	tunnel.SetMode(mapped)
+	return nil
+}
+
 func (m *Manager) CopyJSON(handle uint64, section JSONSection, offset int, limit int) ([]byte, error) {
 	m.mutex.Lock()
 	defer m.mutex.Unlock()
@@ -528,6 +578,8 @@ func (m *Manager) CopyJSON(handle uint64, section JSONSection, offset int, limit
 		return json.Marshal(rulesSnapshot(offset, limit))
 	case JSONSectionLogs:
 		return json.Marshal(current.logsSnapshot(offset, limit))
+	case JSONSectionRuleProviders:
+		return json.Marshal(ruleProvidersSnapshot())
 	default:
 		return nil, fmt.Errorf("%w：未知 JSON 区段 %d", ErrInvalidArgument, section)
 	}
@@ -574,7 +626,24 @@ func (m *Manager) snapshotLocked(current *instance) ([]byte, error) {
 		ActiveConnections: activeConnections,
 		UploadTotal:       uploadTotal,
 		DownloadTotal:     downloadTotal,
+		Mode:              tunnel.Mode().String(),
 	})
+}
+
+func ruleProvidersSnapshot() map[string]any {
+	providers := make([]RuleProviderSnapshot, 0, len(tunnel.RuleProviders()))
+	for _, provider := range tunnel.RuleProviders() {
+		providers = append(providers, RuleProviderSnapshot{
+			Name:        provider.Name(),
+			VehicleType: provider.VehicleType().String(),
+			Behavior:    provider.Behavior().String(),
+			Count:       provider.Count(),
+		})
+	}
+	sort.Slice(providers, func(left, right int) bool {
+		return providers[left].Name < providers[right].Name
+	})
+	return map[string]any{"providers": providers}
 }
 
 func proxyGroupsSnapshot() map[string]any {

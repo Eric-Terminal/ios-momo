@@ -214,6 +214,8 @@ final class PacketTunnelProvider: NEPacketTunnelProvider, @unchecked Sendable {
                         offset: request.offset ?? 0,
                         limit: request.limit ?? 200
                     )
+                case .ruleProviders:
+                    response = try await lifecycle.copyJSON(section: .ruleProviders)
                 case .selectProxy:
                     guard let groupName = request.groupName,
                           let proxyName = request.proxyName
@@ -259,6 +261,17 @@ final class PacketTunnelProvider: NEPacketTunnelProvider, @unchecked Sendable {
                         throw PacketTunnelError.messageArgumentMissing("connectionID")
                     }
                     try await lifecycle.closeConnection(connectionID: connectionID)
+                    response = Data("{\"ok\":true}".utf8)
+                case .closeAllConnections:
+                    try await lifecycle.closeAllConnections()
+                    response = Data("{\"ok\":true}".utf8)
+                case .setMode:
+                    guard let modeName = request.mode,
+                          let mode = MihomoTunnelMode(rawValue: modeName)
+                    else {
+                        throw PacketTunnelError.messageArgumentMissing("mode")
+                    }
+                    try await lifecycle.setMode(mode)
                     response = Data("{\"ok\":true}".utf8)
                 case .trimMemory:
                     try await lifecycle.trimMemory()

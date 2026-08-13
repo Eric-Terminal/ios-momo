@@ -6,6 +6,7 @@ struct SettingsView: View {
     @AppStorage("proxy-stack") private var selectedStack = ProxyStack.system.rawValue
     @AppStorage("proxy-test-url") private var testURL = "https://www.gstatic.com/generate_204"
     @AppStorage("proxy-test-timeout") private var testTimeoutMilliseconds = 5_000
+    @AppStorage("app-appearance") private var appearance = AppAppearance.system.rawValue
 
     var body: some View {
         Form {
@@ -43,6 +44,14 @@ struct SettingsView: View {
             Section("扩展内存预算") {
                 LabeledContent("正常目标", value: "32 MiB")
                 LabeledContent("硬上限", value: "50 MiB")
+            }
+
+            Section("界面") {
+                Picker("外观", selection: $appearance) {
+                    ForEach(AppAppearance.allCases) { value in
+                        Text(value.title).tag(value.rawValue)
+                    }
+                }
             }
 
             Section("节点测速") {

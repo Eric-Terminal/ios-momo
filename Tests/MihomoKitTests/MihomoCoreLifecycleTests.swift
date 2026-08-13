@@ -14,9 +14,21 @@ func coreLifecycle() async throws {
         configDirectory: "/runtime/generation-2",
         configPath: "/runtime/generation-2/canonical.json"
     )
+    try await lifecycle.closeAllConnections()
+    try await lifecycle.setMode(.direct)
     try await lifecycle.stop()
     #expect(await lifecycle.state == .idle)
-    #expect(recorder.events == ["create:/runtime/generation-1/canonical.json", "start:7:system:42", "reload:7:/runtime/generation-2/canonical.json", "stop:7", "destroy:7"])
+    #expect(
+        recorder.events == [
+            "create:/runtime/generation-1/canonical.json",
+            "start:7:system:42",
+            "reload:7:/runtime/generation-2/canonical.json",
+            "close-all:7",
+            "mode:7:direct",
+            "stop:7",
+            "destroy:7",
+        ]
+    )
 }
 
 @Test("Core 启动失败也会销毁已创建句柄")
@@ -136,6 +148,14 @@ private struct RecordingBackend: MihomoCoreBackend {
 
     func closeConnection(handle: UInt64, connectionID: String) throws {
         recorder.append("close:\(handle):\(connectionID)")
+    }
+
+    func closeAllConnections(handle: UInt64) throws {
+        recorder.append("close-all:\(handle)")
+    }
+
+    func setMode(handle: UInt64, mode: MihomoTunnelMode) throws {
+        recorder.append("mode:\(handle):\(mode.rawValue)")
     }
 }
 

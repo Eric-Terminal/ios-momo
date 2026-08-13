@@ -4,6 +4,7 @@ import SwiftUI
 struct ConnectionsView: View {
     @Environment(TunnelController.self) private var tunnelController
     @State private var searchText = ""
+    @State private var confirmsClosingAll = false
 
     private var filteredConnections: [MihomoConnection] {
         tunnelController.connections.connections.filter { connection in
@@ -65,6 +66,12 @@ struct ConnectionsView: View {
         .navigationTitle("连接")
         .searchable(text: $searchText, prompt: "域名、进程或代理链")
         .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                Button("全部断开", role: .destructive) {
+                    confirmsClosingAll = true
+                }
+                .disabled(tunnelController.connections.total == 0)
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 Text("\(tunnelController.connections.total)")
                     .font(.caption.monospacedDigit())
@@ -78,6 +85,18 @@ struct ConnectionsView: View {
             if tunnelController.status == .connected {
                 await tunnelController.refreshConnections()
             }
+        }
+        .confirmationDialog(
+            "断开全部活动连接？",
+            isPresented: $confirmsClosingAll,
+            titleVisibility: .visible
+        ) {
+            Button("全部断开", role: .destructive) {
+                Task { await tunnelController.closeAllConnections() }
+            }
+            Button("取消", role: .cancel) {}
+        } message: {
+            Text("现有 TCP 与 UDP 会话会被关闭，应用可能立即重新建立连接。")
         }
     }
 

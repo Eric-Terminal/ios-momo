@@ -68,8 +68,10 @@ private struct ProxyGroupDetailView: View {
     @Environment(TunnelController.self) private var tunnelController
     @AppStorage("proxy-test-url") private var testURL = "https://www.gstatic.com/generate_204"
     @AppStorage("proxy-test-timeout") private var testTimeoutMilliseconds = 5_000
+    @AppStorage("favorite-proxy-nodes") private var favoriteProxyNodesData = "[]"
     let groupName: String
     @State private var searchText = ""
+    @State private var favoritesOnly = false
 
     private var group: MihomoProxyGroup? {
         tunnelController.proxyGroups.first { $0.name == groupName }
@@ -77,10 +79,20 @@ private struct ProxyGroupDetailView: View {
 
     private var nodes: [MihomoProxyNode] {
         (group?.nodes ?? []).filter { node in
-            searchText.isEmpty
-                || node.name.localizedCaseInsensitiveContains(searchText)
-                || node.type.localizedCaseInsensitiveContains(searchText)
+            (!favoritesOnly || favoriteKeys.contains(favoriteKey(node.name)))
+                && (searchText.isEmpty
+                    || node.name.localizedCaseInsensitiveContains(searchText)
+                    || node.type.localizedCaseInsensitiveContains(searchText))
         }
+    }
+
+    private var favoriteKeys: Set<String> {
+        guard let data = favoriteProxyNodesData.data(using: .utf8),
+              let values = try? JSONDecoder().decode([String].self, from: data)
+        else {
+            return []
+        }
+        return Set(values)
     }
 
     var body: some View {
@@ -96,8 +108,16 @@ private struct ProxyGroupDetailView: View {
                             node.name == group?.now ? Color.accentColor : Color.secondary
                         )
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(node.name)
-                            .foregroundStyle(.primary)
+                        HStack(spacing: 5) {
+                            Text(node.name)
+                                .foregroundStyle(.primary)
+                            if favoriteKeys.contains(favoriteKey(node.name)) {
+                                Image(systemName: "star.fill")
+                                    .font(.caption2)
+                                    .foregroundStyle(.yellow)
+                                    .accessibilityLabel("已收藏")
+                            }
+                        }
                         Text(node.type)
                             .font(.caption)
                             .foregroundStyle(.secondary)
@@ -133,6 +153,19 @@ private struct ProxyGroupDetailView: View {
                 }
                 .tint(.blue)
             }
+            .swipeActions(edge: .leading, allowsFullSwipe: true) {
+                Button {
+                    toggleFavorite(node.name)
+                } label: {
+                    Label(
+                        favoriteKeys.contains(favoriteKey(node.name)) ? "取消收藏" : "收藏",
+                        systemImage: favoriteKeys.contains(favoriteKey(node.name))
+                            ? "star.slash"
+                            : "star"
+                    )
+                }
+                .tint(.yellow)
+            }
         }
         .navigationTitle(groupName)
         .navigationBarTitleDisplayMode(.inline)
@@ -141,6 +174,12 @@ private struct ProxyGroupDetailView: View {
             await tunnelController.refreshProxyGroups()
         }
         .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                Toggle(isOn: $favoritesOnly) {
+                    Label("只看收藏", systemImage: favoritesOnly ? "star.fill" : "star")
+                }
+                .toggleStyle(.button)
+            }
             ToolbarItem(placement: .primaryAction) {
                 Button {
                     Task {
@@ -160,5 +199,19 @@ private struct ProxyGroupDetailView: View {
                 .disabled(tunnelController.testingProxyGroupNames.contains(groupName))
             }
         }
+    }
+
+    private func favoriteKey(_ nodeName: String) -> String {
+        "\(groupName)\u{0}\(nodeName)"
+    }
+
+    private func toggleFavorite(_ nodeName: String) {
+        var keys = favoriteKeys
+        let key = favoriteKey(nodeName)
+        if keys.remove(key) == nil {
+            keys.insert(key)
+        }
+        guard let data = try? JSONEncoder().encode(keys.sorted()) else { return }
+        favoriteProxyNodesData = String(decoding: data, as: UTF8.self)
     }
 }

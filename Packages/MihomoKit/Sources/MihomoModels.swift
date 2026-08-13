@@ -21,6 +21,23 @@ public struct MihomoMetrics: Codable, Equatable, Sendable {
     public let activeConnections: Int
     public let uploadTotal: Int64
     public let downloadTotal: Int64
+    public let mode: String
+}
+
+public enum MihomoTunnelMode: String, CaseIterable, Codable, Identifiable, Sendable {
+    case rule
+    case global
+    case direct
+
+    public var id: Self { self }
+
+    public var displayName: String {
+        switch self {
+        case .rule: "规则"
+        case .global: "全局"
+        case .direct: "直连"
+        }
+    }
 }
 
 public struct MihomoProxyGroupsSnapshot: Codable, Equatable, Sendable {
@@ -113,6 +130,23 @@ public struct MihomoRule: Codable, Equatable, Identifiable, Sendable {
     public let type: String
     public let payload: String
     public let outbound: String
+}
+
+public struct MihomoRuleProvidersSnapshot: Codable, Equatable, Sendable {
+    public let providers: [MihomoRuleProvider]
+
+    public init(providers: [MihomoRuleProvider]) {
+        self.providers = providers
+    }
+}
+
+public struct MihomoRuleProvider: Codable, Equatable, Identifiable, Sendable {
+    public var id: String { name }
+
+    public let name: String
+    public let vehicleType: String
+    public let behavior: String
+    public let count: Int
 }
 
 public struct MihomoLogsPage: Codable, Equatable, Sendable {

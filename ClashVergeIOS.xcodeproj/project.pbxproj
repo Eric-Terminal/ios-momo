@@ -33,6 +33,7 @@
 		B96EDA19BB501A68BA70C9EC /* PacketTunnelProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC579A59403A23A8E2848582 /* PacketTunnelProvider.swift */; };
 		BA75397A1BF35194FAAADCAC /* ConfigurationView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD09C8D97B15E9D2CD725D0F /* ConfigurationView.swift */; };
 		BB6474C00AEC23509CDDA61A /* libresolv.tbd in Frameworks */ = {isa = PBXBuildFile; fileRef = ED0A108DA60408E2B856E85D /* libresolv.tbd */; };
+		CE31D1D957E7CA65434EE950 /* AppNavigation.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC445B4712D5660071DACEF9 /* AppNavigation.swift */; };
 		D8A6ADC5A10395F7915D33FD /* MihomoCore.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = 51D7E5068D9D24CFFD1D8F12 /* MihomoCore.xcframework */; };
 		EEBEABFEA9481FD4A38F5BA4 /* PacketFlowBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C5ADCB52F510D6DE1EDFD78 /* PacketFlowBridge.swift */; };
 /* End PBXBuildFile section */
@@ -85,6 +86,7 @@
 		C2B79DF9A394BBE4CA9252AA /* ClashVergeIOSApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClashVergeIOSApp.swift; sourceTree = "<group>"; };
 		CC32C85E2D3E5B7DA453EB28 /* PacketTunnel.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = PacketTunnel.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		D907632312C7A06A23D81105 /* ProxyGroupsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProxyGroupsView.swift; sourceTree = "<group>"; };
+		DC445B4712D5660071DACEF9 /* AppNavigation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppNavigation.swift; sourceTree = "<group>"; };
 		DCB1DC890D02C79A1B9DEC6E /* TunnelController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TunnelController.swift; sourceTree = "<group>"; };
 		ED0A108DA60408E2B856E85D /* libresolv.tbd */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.text-based-dylib-definition"; name = libresolv.tbd; path = usr/lib/libresolv.tbd; sourceTree = SDKROOT; };
 		FD09C8D97B15E9D2CD725D0F /* ConfigurationView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConfigurationView.swift; sourceTree = "<group>"; };
@@ -203,6 +205,7 @@
 			children = (
 				7322C7302D199E03558E9720 /* Resources */,
 				E041A1D9013E5174AD20685D /* Views */,
+				DC445B4712D5660071DACEF9 /* AppNavigation.swift */,
 				C2B79DF9A394BBE4CA9252AA /* ClashVergeIOSApp.swift */,
 				9C829809FB8206A5974170DD /* ConfigurationController.swift */,
 				46524324CD1567500C836E8C /* Info.plist */,
@@ -318,6 +321,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				CE31D1D957E7CA65434EE950 /* AppNavigation.swift in Sources */,
 				9AB286A113AE1F8EE83E630C /* ClashVergeIOSApp.swift in Sources */,
 				9DF5C35AC1D1F854EC2ECDB7 /* ConfigurationController.swift in Sources */,
 				BA75397A1BF35194FAAADCAC /* ConfigurationView.swift in Sources */,

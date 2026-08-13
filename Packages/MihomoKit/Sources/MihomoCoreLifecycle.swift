@@ -41,6 +41,8 @@ public protocol MihomoCoreBackend: Sendable {
         timeoutMilliseconds: Int32
     ) throws
     func closeConnection(handle: UInt64, connectionID: String) throws
+    func closeAllConnections(handle: UInt64) throws
+    func setMode(handle: UInt64, mode: MihomoTunnelMode) throws
 }
 
 public enum MihomoCoreJSONSection: Int32, Sendable {
@@ -49,6 +51,7 @@ public enum MihomoCoreJSONSection: Int32, Sendable {
     case connections
     case rules
     case logs
+    case ruleProviders
 }
 
 public enum MihomoCoreDataPath: Int32, Equatable, Sendable {
@@ -246,6 +249,23 @@ public actor MihomoCoreLifecycle<Backend: MihomoCoreBackend> {
             throw MihomoCoreLifecycleError.invalidTransition(from: state, operation: "closeConnection")
         }
         try backend.closeConnection(handle: handle, connectionID: connectionID)
+    }
+
+    public func closeAllConnections() throws {
+        guard let handle, state == .running else {
+            throw MihomoCoreLifecycleError.invalidTransition(
+                from: state,
+                operation: "closeAllConnections"
+            )
+        }
+        try backend.closeAllConnections(handle: handle)
+    }
+
+    public func setMode(_ mode: MihomoTunnelMode) throws {
+        guard let handle, state == .running else {
+            throw MihomoCoreLifecycleError.invalidTransition(from: state, operation: "setMode")
+        }
+        try backend.setMode(handle: handle, mode: mode)
     }
 }
 

@@ -32,12 +32,19 @@ typedef enum MHCoreDataPath {
     MHCoreDataPathPacketFlow = 1,
 } MHCoreDataPath;
 
+typedef enum MHCoreTunnelMode {
+    MHCoreTunnelModeGlobal = 0,
+    MHCoreTunnelModeRule = 1,
+    MHCoreTunnelModeDirect = 2,
+} MHCoreTunnelMode;
+
 typedef enum MHCoreJSONSection {
     MHCoreJSONSectionMetrics = 0,
     MHCoreJSONSectionProxies = 1,
     MHCoreJSONSectionConnections = 2,
     MHCoreJSONSectionRules = 3,
     MHCoreJSONSectionLogs = 4,
+    MHCoreJSONSectionRuleProviders = 5,
 } MHCoreJSONSection;
 
 MHCoreResult mh_core_create(
@@ -104,6 +111,19 @@ MHCoreResult mh_core_test_proxy_group(
 MHCoreResult mh_core_close_connection(
     MHCoreHandle handle,
     const char *connection_id,
+    char *error_buffer,
+    int32_t error_capacity
+);
+
+MHCoreResult mh_core_close_all_connections(
+    MHCoreHandle handle,
+    char *error_buffer,
+    int32_t error_capacity
+);
+
+MHCoreResult mh_core_set_mode(
+    MHCoreHandle handle,
+    MHCoreTunnelMode mode,
     char *error_buffer,
     int32_t error_capacity
 );

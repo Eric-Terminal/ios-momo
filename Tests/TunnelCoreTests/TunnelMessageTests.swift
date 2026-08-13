@@ -10,10 +10,12 @@ func tunnelMessageRoundTrip() throws {
         limit: 100,
         generation: "generation-2",
         testURL: "https://example.com/generate_204",
-        timeoutMilliseconds: 5_000
+        timeoutMilliseconds: 5_000,
+        mode: "rule"
     )
     let data = try JSONEncoder().encode(request)
 
     #expect(try JSONDecoder().decode(TunnelMessageRequest.self, from: data) == request)
     #expect(request.version == TunnelMessageRequest.currentVersion)
+    #expect(request.mode == "rule")
 }

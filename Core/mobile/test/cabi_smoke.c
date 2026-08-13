@@ -113,6 +113,18 @@ int main(int argc, char **argv) {
         "start-packet-bridge",
         error
     );
+    require_result(
+        mh_core_set_mode(handle, MHCoreTunnelModeDirect, error, sizeof(error)),
+        MHCoreResultOK,
+        "set-mode",
+        error
+    );
+    require_result(
+        mh_core_close_all_connections(handle, error, sizeof(error)),
+        MHCoreResultOK,
+        "close-all-connections",
+        error
+    );
     close(packet_bridge[1]);
     packet_bridge[1] = -1;
     require_result(mh_core_stop(handle, error, sizeof(error)), MHCoreResultOK, "stop", error);

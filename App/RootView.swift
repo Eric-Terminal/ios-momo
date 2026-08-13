@@ -1,56 +1,51 @@
 import SwiftUI
 
 struct RootView: View {
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @AppStorage("app-appearance") private var appearance = AppAppearance.system.rawValue
+    @State private var selectedSection: AppSection? = .overview
+
     var body: some View {
-        TabView {
-            NavigationStack {
-                OverviewView()
+        Group {
+            if horizontalSizeClass == .regular {
+                NavigationSplitView {
+                    List(AppSection.allCases, selection: $selectedSection) { section in
+                        Label(section.title, systemImage: section.symbol)
+                            .tag(section)
+                    }
+                    .navigationTitle("Clash Verge")
+                } detail: {
+                    NavigationStack {
+                        destination(for: selectedSection ?? .overview)
+                    }
+                }
+            } else {
+                TabView(selection: $selectedSection) {
+                    ForEach(AppSection.allCases) { section in
+                        NavigationStack {
+                            destination(for: section)
+                        }
+                        .tabItem {
+                            Label(section.title, systemImage: section.symbol)
+                        }
+                        .tag(section as AppSection?)
+                    }
+                }
             }
-            .tabItem {
-                Label("首页", systemImage: "bolt.horizontal.circle")
-            }
+        }
+        .preferredColorScheme(AppAppearance(rawValue: appearance)?.colorScheme)
+    }
 
-            NavigationStack {
-                ConfigurationView()
-            }
-            .tabItem {
-                Label("配置", systemImage: "doc.text")
-            }
-
-            NavigationStack {
-                ProxyGroupsView()
-            }
-            .tabItem {
-                Label("代理", systemImage: "point.3.connected.trianglepath.dotted")
-            }
-
-            NavigationStack {
-                ConnectionsView()
-            }
-            .tabItem {
-                Label("连接", systemImage: "network")
-            }
-
-            NavigationStack {
-                RulesView()
-            }
-            .tabItem {
-                Label("规则", systemImage: "list.bullet.rectangle")
-            }
-
-            NavigationStack {
-                LogsView()
-            }
-            .tabItem {
-                Label("日志", systemImage: "text.alignleft")
-            }
-
-            NavigationStack {
-                SettingsView()
-            }
-            .tabItem {
-                Label("设置", systemImage: "gearshape")
-            }
+    @ViewBuilder
+    private func destination(for section: AppSection) -> some View {
+        switch section {
+        case .overview: OverviewView()
+        case .configurations: ConfigurationView()
+        case .proxies: ProxyGroupsView()
+        case .connections: ConnectionsView()
+        case .rules: RulesView()
+        case .logs: LogsView()
+        case .settings: SettingsView()
         }
     }
 }

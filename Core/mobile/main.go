@@ -183,6 +183,32 @@ func mh_core_close_connection(
 	})
 }
 
+//export mh_core_close_all_connections
+func mh_core_close_all_connections(
+	handle C.uint64_t,
+	errorBuffer *C.char,
+	errorCapacity C.int32_t,
+) C.int32_t {
+	return bridgeCall(errorBuffer, errorCapacity, func() error {
+		return mobilecore.DefaultManager.CloseAllConnections(uint64(handle))
+	})
+}
+
+//export mh_core_set_mode
+func mh_core_set_mode(
+	handle C.uint64_t,
+	mode C.int32_t,
+	errorBuffer *C.char,
+	errorCapacity C.int32_t,
+) C.int32_t {
+	return bridgeCall(errorBuffer, errorCapacity, func() error {
+		return mobilecore.DefaultManager.SetMode(
+			uint64(handle),
+			mobilecore.TunnelMode(mode),
+		)
+	})
+}
+
 //export mh_core_copy_snapshot
 func mh_core_copy_snapshot(
 	handle C.uint64_t,

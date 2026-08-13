@@ -44,6 +44,7 @@ final class TunnelController {
         connections: []
     )
     private(set) var rules = MihomoRulesPage(total: 0, offset: 0, rules: [])
+    private(set) var ruleProviders = MihomoRuleProvidersSnapshot(providers: [])
     private(set) var logs = MihomoLogsPage(total: 0, offset: 0, logs: [])
     private(set) var testingProxyKeys: Set<String> = []
     private(set) var testingProxyGroupNames: Set<String> = []
@@ -211,6 +212,15 @@ final class TunnelController {
         }
     }
 
+    func refreshRuleProviders() async {
+        await performControlRequest {
+            ruleProviders = try await decodeResponse(
+                TunnelMessageRequest(command: .ruleProviders),
+                as: MihomoRuleProvidersSnapshot.self
+            )
+        }
+    }
+
     func refreshLogs(offset: Int32 = 0) async {
         await performControlRequest {
             logs = try await decodeResponse(
@@ -305,6 +315,28 @@ final class TunnelController {
             connections = try await decodeResponse(
                 TunnelMessageRequest(command: .connections, limit: 200),
                 as: MihomoConnectionsSnapshot.self
+            )
+        }
+    }
+
+    func closeAllConnections() async {
+        await performControlRequest {
+            _ = try await send(TunnelMessageRequest(command: .closeAllConnections))
+            connections = try await decodeResponse(
+                TunnelMessageRequest(command: .connections, limit: 200),
+                as: MihomoConnectionsSnapshot.self
+            )
+        }
+    }
+
+    func setMode(_ mode: MihomoTunnelMode) async {
+        await performControlRequest {
+            _ = try await send(
+                TunnelMessageRequest(command: .setMode, mode: mode.rawValue)
+            )
+            metrics = try await decodeResponse(
+                TunnelMessageRequest(command: .metrics),
+                as: MihomoMetrics.self
             )
         }
     }

@@ -32,6 +32,7 @@ enum AppSection: String, CaseIterable, Identifiable {
     case rules
     case logs
     case inspection
+    case rewrite
     case settings
 
     var id: Self { self }
@@ -45,6 +46,7 @@ enum AppSection: String, CaseIterable, Identifiable {
         case .rules: "规则"
         case .logs: "日志"
         case .inspection: "解密"
+        case .rewrite: "重写"
         case .settings: "设置"
         }
     }
@@ -58,6 +60,7 @@ enum AppSection: String, CaseIterable, Identifiable {
         case .rules: "list.bullet.rectangle"
         case .logs: "text.alignleft"
         case .inspection: "lock.open.display"
+        case .rewrite: "arrow.trianglehead.2.clockwise.rotate.90"
         case .settings: "gearshape"
         }
     }

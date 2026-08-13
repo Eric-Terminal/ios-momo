@@ -99,7 +99,7 @@ struct TrafficInspectionView: View {
     }
 }
 
-private struct TrafficInspectionSessionRow: View {
+struct TrafficInspectionSessionRow: View {
     let session: TrafficInspectionSession
 
     var body: some View {
@@ -144,7 +144,7 @@ private struct TrafficInspectionSessionRow: View {
     }
 }
 
-private struct TrafficInspectionSessionDetailView: View {
+struct TrafficInspectionSessionDetailView: View {
     @Environment(TrafficInspectionController.self) private var inspectionController
     let session: TrafficInspectionSession
     @State private var requestBody: String?
@@ -179,6 +179,25 @@ private struct TrafficInspectionSessionDetailView: View {
                 LabeledContent("耗时", value: "\(session.durationMilliseconds) ms")
                 if let error = session.error {
                     Text(error).foregroundStyle(.red)
+                }
+            }
+            if hasRewriteTrace {
+                Section("重写") {
+                    if let rules = session.rewriteRules {
+                        ForEach(rules, id: \.self) { rule in
+                            Label(rule, systemImage: "checkmark.circle")
+                        }
+                    }
+                    if let notes = session.rewriteNotes {
+                        ForEach(notes, id: \.self) { note in
+                            Label(note, systemImage: "info.circle")
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    if let error = session.rewriteError {
+                        Label(error, systemImage: "exclamationmark.triangle")
+                            .foregroundStyle(.red)
+                    }
                 }
             }
             headerSection("响应头", headers: session.responseHeaders)
@@ -247,6 +266,12 @@ private struct TrafficInspectionSessionDetailView: View {
             responseBody = (try? inspectionController.bodyPreview(relativePath: path))
                 ?? "正文文件不可读。"
         }
+    }
+
+    private var hasRewriteTrace: Bool {
+        session.rewriteRules?.isEmpty == false ||
+            session.rewriteNotes?.isEmpty == false ||
+            session.rewriteError?.isEmpty == false
     }
 }
 

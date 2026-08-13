@@ -6,6 +6,7 @@ import TrafficInspectionCore
 @Observable
 final class TrafficInspectionController {
     private(set) var policy = TrafficInspectionPolicy.disabled
+    private(set) var rewriteGroups: [TrafficRewriteGroup] = []
     private(set) var authority: TrafficInspectionAuthority?
     private(set) var mobileConfigurationURL: URL?
     private(set) var sessions = TrafficInspectionSessionsPage(total: 0, offset: 0, sessions: [])
@@ -21,6 +22,7 @@ final class TrafficInspectionController {
         do {
             let store = try configureStoreIfNeeded()
             policy = try await store.loadPolicy()
+            rewriteGroups = try await store.loadRewriteGroups()
             authority = try await store.loadAuthority()
             try await refreshMobileConfiguration(using: store)
             try loadSessions()
@@ -38,6 +40,107 @@ final class TrafficInspectionController {
             lastError = nil
             return true
         } catch {
+            lastError = error.localizedDescription
+            return false
+        }
+    }
+
+    func saveRewriteGroup(
+        id: String?,
+        name: String,
+        source: String,
+        enabled: Bool
+    ) async -> Bool {
+        do {
+            let store = try configureStoreIfNeeded()
+            let groupID = id ?? UUID().uuidString.lowercased()
+            let compilation = SurgeModuleCompiler.compile(source, groupID: groupID)
+            let resolvedName = name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                ? compilation.name
+                : name.trimmingCharacters(in: .whitespacesAndNewlines)
+            let group = TrafficRewriteGroup(
+                id: groupID,
+                name: resolvedName,
+                summary: compilation.summary,
+                enabled: enabled && !compilation.diagnostics.contains { $0.severity == .error },
+                source: source,
+                includedDomains: compilation.includedDomains,
+                excludedDomains: compilation.excludedDomains,
+                rules: compilation.rules,
+                diagnostics: compilation.diagnostics
+            )
+            if enabled, !group.includedDomains.isEmpty, authority == nil {
+                lastError = "该重写组包含 HTTPS 范围，请先在“解密”页生成并安装本机 CA。"
+                return false
+            }
+            if let index = rewriteGroups.firstIndex(where: { $0.id == groupID }) {
+                rewriteGroups[index] = group
+            } else {
+                rewriteGroups.append(group)
+            }
+            try await store.saveRewriteGroups(rewriteGroups)
+            lastError = compilation.diagnostics.contains { $0.severity == .error }
+                ? "重写组含编译错误，已保存但保持关闭。"
+                : nil
+            return true
+        } catch {
+            lastError = error.localizedDescription
+            return false
+        }
+    }
+
+    func setRewriteGroupEnabled(id: String, enabled: Bool) async -> Bool {
+        guard let index = rewriteGroups.firstIndex(where: { $0.id == id }) else { return false }
+        if enabled, !rewriteGroups[index].canEnable {
+            lastError = "该重写组没有可运行规则，或仍含编译错误。"
+            return false
+        }
+        if enabled, !rewriteGroups[index].includedDomains.isEmpty, authority == nil {
+            lastError = "该重写组包含 HTTPS 范围，请先在“解密”页生成并安装本机 CA。"
+            return false
+        }
+        let previous = rewriteGroups[index].enabled
+        rewriteGroups[index].enabled = enabled
+        do {
+            try await configureStoreIfNeeded().saveRewriteGroups(rewriteGroups)
+            lastError = nil
+            return true
+        } catch {
+            rewriteGroups[index].enabled = previous
+            lastError = error.localizedDescription
+            return false
+        }
+    }
+
+    func deleteRewriteGroup(id: String) async -> Bool {
+        let previous = rewriteGroups
+        rewriteGroups.removeAll { $0.id == id }
+        do {
+            try await configureStoreIfNeeded().saveRewriteGroups(rewriteGroups)
+            lastError = nil
+            return true
+        } catch {
+            rewriteGroups = previous
+            lastError = error.localizedDescription
+            return false
+        }
+    }
+
+    func moveRewriteGroups(fromOffsets: IndexSet, toOffset: Int) async -> Bool {
+        let previous = rewriteGroups
+        let moving = fromOffsets.sorted().map { rewriteGroups[$0] }
+        rewriteGroups = rewriteGroups.enumerated()
+            .filter { !fromOffsets.contains($0.offset) }
+            .map(\.element)
+        let removedBeforeDestination = fromOffsets.filter { $0 < toOffset }.count
+        let destination = min(max(toOffset - removedBeforeDestination, 0), rewriteGroups.count)
+        rewriteGroups.insert(contentsOf: moving, at: destination)
+        do {
+            try await configureStoreIfNeeded().saveRewriteGroups(rewriteGroups)
+            lastError = nil
+            return true
+        } catch {
+            rewriteGroups = previous
             lastError = error.localizedDescription
             return false
         }
@@ -69,6 +172,11 @@ final class TrafficInspectionController {
             disabledPolicy.enabled = false
             try await store.savePolicy(disabledPolicy)
             try await store.deleteAuthority()
+            rewriteGroups = try await store.loadRewriteGroups()
+            for index in rewriteGroups.indices where !rewriteGroups[index].includedDomains.isEmpty {
+                rewriteGroups[index].enabled = false
+            }
+            try await store.saveRewriteGroups(rewriteGroups)
             policy = disabledPolicy
             authority = nil
             if let mobileConfigurationURL {

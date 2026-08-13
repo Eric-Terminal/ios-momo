@@ -1,0 +1,89 @@
+import AppCore
+import Foundation
+import Testing
+
+@Test("YAML、深度 Merge 与 Script 按顺序生成规范 JSON")
+func compileEnhancementChain() throws {
+    let source = """
+    Mode: rule
+    nested:
+      keep: true
+      winner: source
+    rules: &baseRules
+      - MATCH,DIRECT
+    copied-rules: *baseRules
+    """
+    let merge = """
+    nested:
+      winner: merge
+    dns:
+      enable: true
+    """
+    let script = """
+    function main(config, profileName) {
+      config.nested.winner = "script";
+      config["profile-name"] = profileName;
+      console.info(config.nested);
+      return config;
+    }
+    """
+
+    let result = try ConfigurationCompiler().compile(
+        sourceYAML: source,
+        profileName: "测试配置",
+        enhancements: [
+            ConfigurationEnhancement(name: "本地增强", mergeYAML: merge, script: script),
+        ]
+    )
+    let object = try #require(
+        JSONSerialization.jsonObject(with: result.canonicalJSON) as? [String: Any]
+    )
+    let nested = try #require(object["nested"] as? [String: Any])
+    #expect(object["mode"] as? String == "rule")
+    #expect(nested["keep"] as? Bool == true)
+    #expect(nested["winner"] as? String == "script")
+    #expect(object["profile-name"] as? String == "测试配置")
+    #expect((object["copied-rules"] as? [String]) == ["MATCH,DIRECT"])
+    #expect(result.scriptLogs.count == 1)
+}
+
+@Test("Merge 数组采用 Clash Verge 的整段替换语义")
+func mergeReplacesSequence() throws {
+    let result = try ConfigurationCompiler().compile(
+        sourceYAML: "rules: [A, B]",
+        profileName: "测试配置",
+        enhancements: [
+            ConfigurationEnhancement(name: "Merge", mergeYAML: "rules: [C]"),
+        ]
+    )
+    let object = try #require(
+        JSONSerialization.jsonObject(with: result.canonicalJSON) as? [String: Any]
+    )
+    #expect(object["rules"] as? [String] == ["C"])
+}
+
+@Test("配置根数组会在进入 Core 前被拒绝")
+func rejectSequenceRoot() {
+    #expect(throws: ConfigurationCompilerError.rootMustBeMapping) {
+        try ConfigurationCompiler().compile(
+            sourceYAML: "- one\n- two",
+            profileName: "错误配置"
+        )
+    }
+}
+
+@Test("Script 必须返回对象")
+func rejectInvalidScriptResult() {
+    #expect(throws: ConfigurationCompilerError.self) {
+        try ConfigurationCompiler().compile(
+            sourceYAML: "rules: [MATCH,DIRECT]",
+            profileName: "错误脚本",
+            enhancements: [
+                ConfigurationEnhancement(
+                    name: "Script",
+                    script: "function main(config) { return 42; }"
+                ),
+            ]
+        )
+    }
+}

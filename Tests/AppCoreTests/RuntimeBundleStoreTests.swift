@@ -54,6 +54,28 @@ func rejectTamperedPayload() throws {
     }
 }
 
+@Test("运行目录裁剪会始终保留当前代次")
+func pruneOldRuntimeBundles() throws {
+    try withTemporaryDirectory { rootURL in
+        let store = RuntimeBundleStore(rootURL: rootURL)
+        for generation in 1 ... 4 {
+            try store.commit(
+                generation: "generation-\(generation)",
+                payloads: [RuntimeBundlePayload(relativePath: "canonical.json", data: Data("{}".utf8))]
+            )
+        }
+
+        try store.prune(keepingNewest: 2)
+
+        let directories = try FileManager.default.contentsOfDirectory(
+            at: rootURL,
+            includingPropertiesForKeys: [.isDirectoryKey]
+        ).filter { try $0.resourceValues(forKeys: [.isDirectoryKey]).isDirectory == true }
+        #expect(directories.count == 2)
+        #expect(directories.contains { $0.lastPathComponent == "generation-4" })
+    }
+}
+
 private func withTemporaryDirectory(_ body: (URL) throws -> Void) throws {
     let directory = FileManager.default.temporaryDirectory
         .appendingPathComponent("ios-clash-tests-\(UUID().uuidString)", isDirectory: true)

@@ -14,9 +14,15 @@ let package = Package(
         .library(name: "TunnelCore", targets: ["TunnelCore"]),
         .library(name: "MihomoKit", targets: ["MihomoKit"]),
     ],
+    dependencies: [
+        .package(url: "https://github.com/jpsim/Yams.git", exact: "6.2.2"),
+    ],
     targets: [
         .target(
             name: "AppCore",
+            dependencies: [
+                .product(name: "Yams", package: "Yams"),
+            ],
             path: "Packages/AppCore/Sources"
         ),
         .target(

@@ -46,6 +46,9 @@ targets:
         UILaunchScreen: {}
     entitlements:
       path: Config/App.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - $(APP_GROUP_IDENTIFIER)
 
   PacketTunnel:
     type: app-extension
@@ -53,6 +56,9 @@ targets:
     sources:
       - path: PacketTunnel
     dependencies:
+      - framework: Frameworks/MihomoCore.xcframework
+        embed: false
+      - sdk: libresolv.tbd
       - package: WorkspaceModules
         product: AppCore
       - package: WorkspaceModules
@@ -74,6 +80,11 @@ targets:
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).PacketTunnelProvider
     entitlements:
       path: Config/PacketTunnel.entitlements
+      properties:
+        com.apple.developer.networking.networkextension:
+          - packet-tunnel-provider
+        com.apple.security.application-groups:
+          - $(APP_GROUP_IDENTIFIER)
 
 schemes:
   ClashVergeIOS:

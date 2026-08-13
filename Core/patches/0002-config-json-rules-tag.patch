@@ -1,0 +1,14 @@
+diff --git a/config/config.go b/config/config.go
+index e17fbef..70a4ed0 100644
+--- a/config/config.go
++++ b/config/config.go
+@@ -451,7 +451,7 @@ type RawConfig struct {
+ 	ProxyProvider map[string]map[string]any `yaml:"proxy-providers" json:"proxy-providers"`
+ 	RuleProvider  map[string]map[string]any `yaml:"rule-providers" json:"rule-providers"`
+ 	Proxy         []map[string]any          `yaml:"proxies" json:"proxies"`
+ 	ProxyGroup    []map[string]any          `yaml:"proxy-groups" json:"proxy-groups"`
+-	Rule          []string                  `yaml:"rules" json:"rule"`
++	Rule          []string                  `yaml:"rules" json:"rules"`
+ 	SubRules      map[string][]string       `yaml:"sub-rules" json:"sub-rules"`
+ 	Listeners     []map[string]any          `yaml:"listeners" json:"listeners"`
+ 	Hosts         map[string]any            `yaml:"hosts" json:"hosts"`

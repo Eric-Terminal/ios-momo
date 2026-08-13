@@ -118,6 +118,37 @@ public struct RuntimeBundleStore: Sendable {
         return LoadedRuntimeBundle(directoryURL: directoryURL, manifest: manifest)
     }
 
+    public func prune(keepingNewest maximumCount: Int) throws {
+        precondition(maximumCount > 0)
+        let fileManager = FileManager.default
+        guard fileManager.fileExists(atPath: rootURL.path) else {
+            return
+        }
+        let currentGeneration = try? String(
+            contentsOf: rootURL.appendingPathComponent(Self.currentPointerFilename),
+            encoding: .utf8
+        ).trimmingCharacters(in: .whitespacesAndNewlines)
+        let directories = try fileManager.contentsOfDirectory(
+            at: rootURL,
+            includingPropertiesForKeys: [.contentModificationDateKey, .isDirectoryKey],
+            options: [.skipsHiddenFiles]
+        ).compactMap { url -> (URL, Date)? in
+            let values = try url.resourceValues(forKeys: [.contentModificationDateKey, .isDirectoryKey])
+            guard values.isDirectory == true else {
+                return nil
+            }
+            return (url, values.contentModificationDate ?? .distantPast)
+        }.sorted { $0.1 > $1.1 }
+
+        let retained = Set(
+            directories.prefix(maximumCount).map { $0.0.lastPathComponent }
+                + [currentGeneration].compactMap { $0 }
+        )
+        for (directory, _) in directories where !retained.contains(directory.lastPathComponent) {
+            try fileManager.removeItem(at: directory)
+        }
+    }
+
     private func validatePayloads(_ payloads: [RuntimeBundlePayload]) throws {
         var paths = Set<String>()
         for payload in payloads {

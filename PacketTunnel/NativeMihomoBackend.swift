@@ -1,0 +1,123 @@
+import AppCore
+import Foundation
+import MihomoCore
+import MihomoKit
+
+final class NativeMihomoBackend: MihomoCoreBackend, @unchecked Sendable {
+    private static let errorBufferCapacity = 4_096
+
+    func create(
+        configDirectory: String,
+        configPath: String,
+        memoryLimitBytes: Int64,
+        gcPercent: Int32
+    ) throws -> UInt64 {
+        var handle: MHCoreHandle = 0
+        var errorBuffer = makeErrorBuffer()
+        let result = errorBuffer.withUnsafeMutableBufferPointer { errorPointer in
+            configDirectory.withCString { directoryPointer in
+                configPath.withCString { configPointer in
+                    mh_core_create(
+                        directoryPointer,
+                        configPointer,
+                        memoryLimitBytes,
+                        gcPercent,
+                        &handle,
+                        errorPointer.baseAddress,
+                        Int32(errorPointer.count)
+                    )
+                }
+            }
+        }
+        try check(result, errorBuffer: errorBuffer)
+        return handle
+    }
+
+    func start(
+        handle: UInt64,
+        tunnelFileDescriptor: Int32,
+        stack: ProxyStack,
+        mtu: UInt32
+    ) throws {
+        var errorBuffer = makeErrorBuffer()
+        let result = errorBuffer.withUnsafeMutableBufferPointer { errorPointer in
+            mh_core_start(
+                handle,
+                tunnelFileDescriptor,
+                nativeStack(stack),
+                mtu,
+                errorPointer.baseAddress,
+                Int32(errorPointer.count)
+            )
+        }
+        try check(result, errorBuffer: errorBuffer)
+    }
+
+    func stop(handle: UInt64) throws {
+        var errorBuffer = makeErrorBuffer()
+        let result = errorBuffer.withUnsafeMutableBufferPointer { errorPointer in
+            mh_core_stop(handle, errorPointer.baseAddress, Int32(errorPointer.count))
+        }
+        try check(result, errorBuffer: errorBuffer)
+    }
+
+    func destroy(handle: UInt64) {
+        var errorBuffer = makeErrorBuffer()
+        errorBuffer.withUnsafeMutableBufferPointer { errorPointer in
+            _ = mh_core_destroy(handle, errorPointer.baseAddress, Int32(errorPointer.count))
+        }
+    }
+
+    func trimMemory(handle: UInt64) throws {
+        var errorBuffer = makeErrorBuffer()
+        let result = errorBuffer.withUnsafeMutableBufferPointer { errorPointer in
+            mh_core_trim_memory(handle, errorPointer.baseAddress, Int32(errorPointer.count))
+        }
+        try check(result, errorBuffer: errorBuffer)
+    }
+
+    func setMemoryLimit(handle: UInt64, bytes: Int64) throws {
+        var errorBuffer = makeErrorBuffer()
+        let result = errorBuffer.withUnsafeMutableBufferPointer { errorPointer in
+            mh_core_set_memory_limit(
+                handle,
+                bytes,
+                errorPointer.baseAddress,
+                Int32(errorPointer.count)
+            )
+        }
+        try check(result, errorBuffer: errorBuffer)
+    }
+
+    private func nativeStack(_ stack: ProxyStack) -> MHCoreStack {
+        switch stack {
+        case .system: MHCoreStackSystem
+        case .mixed: MHCoreStackMixed
+        case .gvisor: MHCoreStackGVisor
+        }
+    }
+
+    private func makeErrorBuffer() -> [CChar] {
+        [CChar](repeating: 0, count: Self.errorBufferCapacity)
+    }
+
+    private func check(_ result: MHCoreResult, errorBuffer: [CChar]) throws {
+        guard result == MHCoreResultOK else {
+            throw NativeMihomoError(
+                resultCode: result.rawValue,
+                message: errorBuffer.withUnsafeBufferPointer { pointer in
+                    pointer.baseAddress.map(String.init(cString:)) ?? "mihomo Core 返回未知错误。"
+                }
+            )
+        }
+    }
+}
+
+private struct NativeMihomoError: LocalizedError {
+    let resultCode: UInt32
+    let message: String
+
+    var errorDescription: String? {
+        "mihomo Core 错误 \(resultCode)：\(message)"
+    }
+}

@@ -1,7 +1,10 @@
+import AppCore
 import SwiftUI
 
 struct OverviewView: View {
     @Environment(TunnelController.self) private var tunnelController
+    @Environment(ConfigurationController.self) private var configurationController
+    @AppStorage("proxy-stack") private var selectedStack = ProxyStack.system.rawValue
 
     var body: some View {
         List {
@@ -32,6 +35,13 @@ struct OverviewView: View {
                             await tunnelController.installConfiguration()
                         }
                     }
+                } else if tunnelController.status == .disconnected,
+                          let generation = configurationController.activeGeneration,
+                          let stack = ProxyStack(rawValue: selectedStack)
+                {
+                    Button("连接") {
+                        tunnelController.connect(generation: generation, stack: stack)
+                    }
                 }
             }
 
@@ -44,8 +54,25 @@ struct OverviewView: View {
             }
 
             Section("运行配置") {
-                LabeledContent("当前配置", value: "尚未导入")
-                LabeledContent("代理栈", value: "System")
+                LabeledContent(
+                    "当前配置",
+                    value: configurationController.selectedProfile?.name ?? "尚未加载"
+                )
+                LabeledContent(
+                    "代理栈",
+                    value: ProxyStack(rawValue: selectedStack)?.displayName ?? "System"
+                )
+                if configurationController.isBusy {
+                    ProgressView("正在编译")
+                }
+            }
+
+            if let configurationError = configurationController.lastError {
+                Section("配置错误") {
+                    Text(configurationError)
+                        .foregroundStyle(.red)
+                        .textSelection(.enabled)
+                }
             }
         }
         .navigationTitle("Clash Verge")

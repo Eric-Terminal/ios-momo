@@ -78,6 +78,25 @@ final class TunnelController {
         manager?.connection.stopVPNTunnel()
     }
 
+    func connect(generation: String, stack: ProxyStack) {
+        guard let manager else {
+            status = .unavailable
+            lastError = "请先安装 VPN 配置。"
+            return
+        }
+        do {
+            try manager.connection.startVPNTunnel(options: [
+                "generation": generation as NSString,
+                "stack": stack.rawValue as NSString,
+            ])
+            updateStatus()
+            lastError = nil
+        } catch {
+            status = .invalid
+            lastError = error.localizedDescription
+        }
+    }
+
     private func isManagedTunnel(_ candidate: NETunnelProviderManager) -> Bool {
         guard
             let expectedIdentifier = Bundle.main.object(

@@ -8,15 +8,11 @@ func coreLifecycle() async throws {
     let recorder = BackendRecorder()
     let lifecycle = MihomoCoreLifecycle(backend: RecordingBackend(recorder: recorder))
 
-    try await lifecycle.start(
-        configDirectory: "/runtime/generation-1",
-        stack: .system,
-        tunnelFileDescriptor: 42
-    )
+    try await lifecycle.start(configuration: testConfiguration)
     #expect(await lifecycle.state == .running)
     try await lifecycle.stop()
     #expect(await lifecycle.state == .idle)
-    #expect(recorder.events == ["create:system:42", "start:7", "stop:7", "destroy:7"])
+    #expect(recorder.events == ["create:/runtime/generation-1/canonical.json", "start:7:system:42", "stop:7", "destroy:7"])
 }
 
 @Test("Core 启动失败也会销毁已创建句柄")
@@ -27,15 +23,18 @@ func failedStartDestroysHandle() async {
     )
 
     await #expect(throws: TestBackendError.startFailed) {
-        try await lifecycle.start(
-            configDirectory: "/runtime/generation-1",
-            stack: .system,
-            tunnelFileDescriptor: 42
-        )
+        try await lifecycle.start(configuration: testConfiguration)
     }
     #expect(await lifecycle.state == .idle)
-    #expect(recorder.events == ["create:system:42", "start:7", "destroy:7"])
+    #expect(recorder.events == ["create:/runtime/generation-1/canonical.json", "start:7:system:42", "destroy:7"])
 }
+
+private let testConfiguration = MihomoCoreStartConfiguration(
+    configDirectory: "/runtime/generation-1",
+    configPath: "/runtime/generation-1/canonical.json",
+    stack: .system,
+    tunnelFileDescriptor: 42
+)
 
 private final class BackendRecorder: @unchecked Sendable {
     private let lock = NSLock()
@@ -54,13 +53,23 @@ private struct RecordingBackend: MihomoCoreBackend {
     let recorder: BackendRecorder
     var failStart = false
 
-    func create(configDirectory: String, stack: ProxyStack, tunnelFileDescriptor: Int32) throws -> UInt64 {
-        recorder.append("create:\(stack.rawValue):\(tunnelFileDescriptor)")
+    func create(
+        configDirectory: String,
+        configPath: String,
+        memoryLimitBytes: Int64,
+        gcPercent: Int32
+    ) throws -> UInt64 {
+        recorder.append("create:\(configPath)")
         return 7
     }
 
-    func start(handle: UInt64) throws {
-        recorder.append("start:\(handle)")
+    func start(
+        handle: UInt64,
+        tunnelFileDescriptor: Int32,
+        stack: ProxyStack,
+        mtu: UInt32
+    ) throws {
+        recorder.append("start:\(handle):\(stack.rawValue):\(tunnelFileDescriptor)")
         if failStart {
             throw TestBackendError.startFailed
         }
@@ -72,6 +81,14 @@ private struct RecordingBackend: MihomoCoreBackend {
 
     func destroy(handle: UInt64) {
         recorder.append("destroy:\(handle)")
+    }
+
+    func trimMemory(handle: UInt64) throws {
+        recorder.append("trim:\(handle)")
+    }
+
+    func setMemoryLimit(handle: UInt64, bytes: Int64) throws {
+        recorder.append("limit:\(handle):\(bytes)")
     }
 }
 

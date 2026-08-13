@@ -1,0 +1,15 @@
+{
+  "originHash" : "6bef060299dba5a2ebb1fccba78a16894a18205c23ec03b9aaf9f823704efd33",
+  "pins" : [
+    {
+      "identity" : "yams",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/jpsim/Yams.git",
+      "state" : {
+        "revision" : "a27b21e0c81c5bf42049b897a62aaf387e80f279",
+        "version" : "6.2.2"
+      }
+    }
+  ],
+  "version" : 3
+}

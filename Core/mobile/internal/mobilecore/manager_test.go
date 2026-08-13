@@ -61,6 +61,17 @@ func TestConfigCannotEscapeContainer(t *testing.T) {
 	}
 }
 
+func TestCanonicalJSONKeepsClashRules(t *testing.T) {
+	_, configPath := writeTestConfig(t)
+	parsedConfig, _, err := loadCanonicalConfig(configPath)
+	if err != nil {
+		t.Fatalf("解析规范 JSON：%v", err)
+	}
+	if len(parsedConfig.Rules) != 1 {
+		t.Fatalf("期望保留一条 Clash 规则，实际为 %d", len(parsedConfig.Rules))
+	}
+}
+
 func writeTestConfig(t *testing.T) (string, string) {
 	t.Helper()
 	configDirectory := t.TempDir()

@@ -18,11 +18,19 @@
 
 Vendor 工作树只有完全可由这三个补丁反向解释时才被接受，避免把手工修改悄悄混入构建。
 
+上游默认分支不参与版本判断，也不会在首次准备源码时被检出。检查稳定更新只读取语义版本 tag：
+
+```sh
+./Core/scripts/check-upstream.sh
+```
+
+脚本同时验证当前 tag 仍指向 `Core/VERSION` 中固定的 commit，防止上游移动 tag 后构建内容在不知情时改变。预发布 tag 会被忽略；`Alpha` 分支只用于人工提前观察兼容性，不作为可发布构建输入。
+
 ## 升级操作
 
 升级必须作为一次独立、可回滚的本地提交完成：
 
-1. 阅读目标 tag 的发行说明、Go 版本、`go.mod` 和许可证原文。
+1. 运行更新检查器，阅读目标 tag 的发行说明、Go 版本、`go.mod` 和许可证原文，并比较当前 tag 到目标 tag 的提交。
 2. 更新 `Core/VERSION`，在干净 Vendor 上重放现有补丁；冲突必须形成可审查的新补丁，不能直接改 Vendor。
 3. 检查 C ABI 头文件和导出符号没有意外变化。
 4. 运行 `go test`、race 测试、Swift 测试、C ABI smoke、XCFramework 和两个 iOS SDK 无签名构建。

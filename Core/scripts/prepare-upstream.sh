@@ -9,7 +9,8 @@ upstream_dir="$project_dir/Vendor/mihomo"
 upstream_url="https://github.com/MetaCubeX/mihomo.git"
 
 if [ ! -d "$upstream_dir/.git" ]; then
-    git clone --filter=blob:none "$upstream_url" "$upstream_dir"
+    # 默认分支不属于内核发布通道；只建立对象库，随后按固定 commit 检出。
+    git clone --filter=blob:none --no-checkout "$upstream_url" "$upstream_dir"
 fi
 
 current_remote=$(git -C "$upstream_dir" remote get-url origin)

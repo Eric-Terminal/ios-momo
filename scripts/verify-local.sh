@@ -29,6 +29,9 @@ trap 'rm -r "$derived_root"' EXIT HUP INT TERM
 echo "准备固定的 mihomo 上游。"
 "$project_dir/Core/scripts/prepare-upstream.sh"
 
+echo "验证 mihomo 稳定版本检查器。"
+"$project_dir/Core/scripts/test-check-upstream.sh"
+
 echo "运行 Go 与 race 测试。"
 go -C "$project_dir/Core/mobile" test ./...
 go -C "$project_dir/Core/mobile" test -race ./internal/mobilecore

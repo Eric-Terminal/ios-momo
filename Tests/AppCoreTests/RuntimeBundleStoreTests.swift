@@ -76,6 +76,28 @@ func pruneOldRuntimeBundles() throws {
     }
 }
 
+@Test("运行配置可以在已校验代次之间回滚")
+func activatePreviousRuntimeBundle() throws {
+    try withTemporaryDirectory { rootURL in
+        let store = RuntimeBundleStore(rootURL: rootURL)
+        try store.commit(
+            generation: "generation-1",
+            payloads: [RuntimeBundlePayload(relativePath: "canonical.json", data: Data("{\"mode\":\"rule\"}".utf8))]
+        )
+        try store.commit(
+            generation: "generation-2",
+            payloads: [RuntimeBundlePayload(relativePath: "canonical.json", data: Data("{\"mode\":\"global\"}".utf8))]
+        )
+
+        try store.activate(generation: "generation-1")
+
+        #expect(try store.loadCurrent().manifest.generation == "generation-1")
+        #expect(throws: CocoaError.self) {
+            try store.activate(generation: "generation-missing")
+        }
+    }
+}
+
 private func withTemporaryDirectory(_ body: (URL) throws -> Void) throws {
     let directory = FileManager.default.temporaryDirectory
         .appendingPathComponent("ios-clash-tests-\(UUID().uuidString)", isDirectory: true)

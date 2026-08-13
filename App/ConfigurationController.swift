@@ -5,6 +5,9 @@ import Observation
 @MainActor
 @Observable
 final class ConfigurationController {
+    var onRuntimeConfigurationCommitted: ((String) async throws -> Void)?
+    var onSubscriptionScheduleChanged: (() -> Void)?
+
     private(set) var profiles: [ConfigurationProfile] = []
     private(set) var selectedProfileID: UUID?
     private(set) var activeGeneration: String?
@@ -14,10 +17,15 @@ final class ConfigurationController {
 
     private var profileStore: ProfileLibraryStore?
     private var runtimeStore: RuntimeBundleStore?
+    private var subscriptionSecretStore: SubscriptionSecretStore?
     private var sharedDefaults: UserDefaults?
 
     var selectedProfile: ConfigurationProfile? {
         profiles.first { $0.id == selectedProfileID }
+    }
+
+    var nextSubscriptionRefreshDate: Date? {
+        profiles.compactMap(\.nextRefreshDate).min()
     }
 
     func load() async {
@@ -88,36 +96,54 @@ final class ConfigurationController {
         isBusy = true
         defer { isBusy = false }
         do {
-            guard let url = URL(string: urlString),
-                  ["http", "https"].contains(url.scheme?.lowercased())
-            else {
-                throw ConfigurationControllerError.invalidSubscriptionURL
+            try configureStoresIfNeeded()
+            let trimmedURL = urlString.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard let url = URL(string: trimmedURL) else {
+                throw SubscriptionHTTPError.invalidURL
             }
-            var request = URLRequest(url: url)
-            request.timeoutInterval = 30
-            request.cachePolicy = .reloadIgnoringLocalCacheData
+            let request = try SubscriptionHTTP.makeRequest(url: url)
             let (data, response) = try await URLSession.shared.data(for: request)
-            guard let httpResponse = response as? HTTPURLResponse,
-                  200 ..< 300 ~= httpResponse.statusCode
-            else {
-                throw ConfigurationControllerError.subscriptionResponseInvalid
+            guard case let .updated(sourceYAML, validators) = try SubscriptionHTTP.interpret(
+                data: data,
+                response: response
+            ) else {
+                throw ConfigurationControllerError.unexpectedNotModified
             }
-            guard data.count <= ConfigurationCompiler.maximumConfigurationBytes,
-                  let source = String(data: data, encoding: .utf8)
-            else {
-                throw ConfigurationControllerError.subscriptionTooLarge
+            guard let profileStore, let subscriptionSecretStore else {
+                throw ConfigurationControllerError.storageUnavailable
             }
-            try await importSource(
+            let profile = ConfigurationProfile(
                 name: name.isEmpty ? (url.host ?? "远程配置") : name,
-                sourceYAML: source,
-                sourceKind: .remote
+                sourceKind: .remote,
+                entityTag: validators.entityTag,
+                lastModified: validators.lastModified,
+                lastRefreshedAt: Date()
             )
+            try validate(profile: profile, sourceYAML: sourceYAML)
+            try subscriptionSecretStore.saveURL(trimmedURL, profileID: profile.id)
+            do {
+                try profileStore.saveProfile(profile, sourceYAML: sourceYAML)
+            } catch {
+                try? subscriptionSecretStore.deleteURL(profileID: profile.id)
+                throw error
+            }
+            profiles.insert(profile, at: 0)
+            selectedProfileID = profile.id
+            sharedDefaults?.set(profile.id.uuidString, forKey: "selected-profile-id")
+            try await compileSelected()
+            onSubscriptionScheduleChanged?()
+            lastError = nil
         } catch {
             lastError = error.localizedDescription
         }
     }
 
-    func updateEnhancements(profileID: UUID, mergeYAML: String, script: String) async {
+    func updateEnhancements(
+        profileID: UUID,
+        mergeYAML: String,
+        script: String,
+        refreshIntervalMinutes: Int?
+    ) async {
         isBusy = true
         defer { isBusy = false }
         do {
@@ -129,14 +155,43 @@ final class ConfigurationController {
             let source = try profileStore.loadSource(profileID: profileID)
             profiles[index].mergeYAML = mergeYAML
             profiles[index].script = script
+            profiles[index].refreshIntervalMinutes = refreshIntervalMinutes
             profiles[index].updatedAt = Date()
             try profileStore.saveProfile(profiles[index], sourceYAML: source)
             if selectedProfileID == profileID {
                 try await compileSelected()
             }
+            onSubscriptionScheduleChanged?()
             lastError = nil
         } catch {
             lastError = error.localizedDescription
+        }
+    }
+
+    func refresh(_ profile: ConfigurationProfile) async {
+        isBusy = true
+        defer { isBusy = false }
+        do {
+            try await refreshRemoteProfile(profileID: profile.id)
+            lastError = nil
+        } catch {
+            lastError = error.localizedDescription
+        }
+    }
+
+    func refreshDueSubscriptions() async {
+        guard !isBusy else { return }
+        let dueProfileIDs = profiles.filter { $0.needsRefresh() }.map(\.id)
+        guard !dueProfileIDs.isEmpty else { return }
+        isBusy = true
+        defer { isBusy = false }
+        for profileID in dueProfileIDs {
+            do {
+                try await refreshRemoteProfile(profileID: profileID)
+                lastError = nil
+            } catch {
+                lastError = error.localizedDescription
+            }
         }
     }
 
@@ -147,10 +202,14 @@ final class ConfigurationController {
         }
         do {
             try profileStore?.deleteProfile(profileID: profile.id)
+            if profile.sourceKind == .remote {
+                try subscriptionSecretStore?.deleteURL(profileID: profile.id)
+            }
             profiles.removeAll { $0.id == profile.id }
             if selectedProfileID == profile.id, let replacement = profiles.first {
                 await select(replacement)
             }
+            onSubscriptionScheduleChanged?()
             lastError = nil
         } catch {
             lastError = error.localizedDescription
@@ -184,16 +243,69 @@ final class ConfigurationController {
             name: trimmedName.isEmpty ? "未命名配置" : trimmedName,
             sourceKind: sourceKind
         )
-        _ = try ConfigurationCompiler().compile(
-            sourceYAML: sourceYAML,
-            profileName: profile.name
-        )
+        try validate(profile: profile, sourceYAML: sourceYAML)
         try profileStore.saveProfile(profile, sourceYAML: sourceYAML)
         profiles.insert(profile, at: 0)
         selectedProfileID = profile.id
         sharedDefaults?.set(profile.id.uuidString, forKey: "selected-profile-id")
         try await compileSelected()
         lastError = nil
+    }
+
+    private func refreshRemoteProfile(profileID: UUID) async throws {
+        guard let profileStore,
+              let subscriptionSecretStore,
+              let index = profiles.firstIndex(where: { $0.id == profileID }),
+              profiles[index].sourceKind == .remote
+        else {
+            throw ConfigurationControllerError.profileMissing
+        }
+        var profile = profiles[index]
+        let urlString = try subscriptionSecretStore.loadURL(profileID: profileID)
+        guard let url = URL(string: urlString) else {
+            throw SubscriptionHTTPError.invalidURL
+        }
+        let request = try SubscriptionHTTP.makeRequest(
+            url: url,
+            validators: SubscriptionValidators(
+                entityTag: profile.entityTag,
+                lastModified: profile.lastModified
+            )
+        )
+        let (data, response) = try await URLSession.shared.data(for: request)
+        let sourceYAML: String
+        switch try SubscriptionHTTP.interpret(data: data, response: response) {
+        case .notModified:
+            sourceYAML = try profileStore.loadSource(profileID: profileID)
+        case let .updated(updatedSource, validators):
+            try validate(profile: profile, sourceYAML: updatedSource)
+            sourceYAML = updatedSource
+            profile.entityTag = validators.entityTag
+            profile.lastModified = validators.lastModified
+            profile.updatedAt = Date()
+        }
+        profile.lastRefreshedAt = Date()
+        try profileStore.saveProfile(profile, sourceYAML: sourceYAML)
+        profiles[index] = profile
+        profiles.sort { $0.updatedAt > $1.updatedAt }
+        if selectedProfileID == profileID {
+            try await compileSelected()
+        }
+        onSubscriptionScheduleChanged?()
+    }
+
+    private func validate(profile: ConfigurationProfile, sourceYAML: String) throws {
+        _ = try ConfigurationCompiler().compile(
+            sourceYAML: sourceYAML,
+            profileName: profile.name,
+            enhancements: [
+                ConfigurationEnhancement(
+                    name: profile.name,
+                    mergeYAML: profile.mergeYAML,
+                    script: profile.script
+                ),
+            ]
+        )
     }
 
     private func compileSelected() async throws {
@@ -216,8 +328,9 @@ final class ConfigurationController {
                 enhancements: [enhancement]
             )
         }.value
+        let previousGeneration = try? runtimeStore.loadCurrent().manifest.generation
         let generation = UUID().uuidString.lowercased()
-        try await Task.detached {
+        _ = try await Task.detached {
             try runtimeStore.commit(
                 generation: generation,
                 payloads: [
@@ -227,14 +340,25 @@ final class ConfigurationController {
                     ),
                 ]
             )
-            try runtimeStore.prune(keepingNewest: 3)
         }.value
-        activeGeneration = generation
-        scriptLogs = compiled.scriptLogs
+        do {
+            try await onRuntimeConfigurationCommitted?(generation)
+            activeGeneration = generation
+            scriptLogs = compiled.scriptLogs
+            try await Task.detached {
+                try runtimeStore.prune(keepingNewest: 3)
+            }.value
+        } catch {
+            if let previousGeneration {
+                try runtimeStore.activate(generation: previousGeneration)
+                activeGeneration = previousGeneration
+            }
+            throw error
+        }
     }
 
     private func configureStoresIfNeeded() throws {
-        if profileStore != nil, runtimeStore != nil {
+        if profileStore != nil, runtimeStore != nil, subscriptionSecretStore != nil {
             return
         }
         let appGroupIdentifier = try requiredInfoValue(forKey: "AppGroupIdentifier")
@@ -248,6 +372,9 @@ final class ConfigurationController {
         )
         runtimeStore = RuntimeBundleStore(
             rootURL: containerURL.appendingPathComponent("Runtime", isDirectory: true)
+        )
+        subscriptionSecretStore = SubscriptionSecretStore(
+            service: "\(Bundle.main.bundleIdentifier ?? "io.clashverge.ios").subscription-url"
         )
         sharedDefaults = UserDefaults(suiteName: appGroupIdentifier)
     }
@@ -289,23 +416,19 @@ final class ConfigurationController {
 private enum ConfigurationControllerError: LocalizedError {
     case appGroupUnavailable(String)
     case cannotDeleteLastProfile
-    case invalidSubscriptionURL
     case missingInfoValue(String)
     case profileMissing
     case storageUnavailable
-    case subscriptionResponseInvalid
-    case subscriptionTooLarge
+    case unexpectedNotModified
 
     var errorDescription: String? {
         switch self {
         case let .appGroupUnavailable(identifier): "无法访问 App Group 容器：\(identifier)"
         case .cannotDeleteLastProfile: "至少需要保留一个配置。"
-        case .invalidSubscriptionURL: "订阅地址必须是有效的 HTTP 或 HTTPS URL。"
         case let .missingInfoValue(key): "应用缺少有效配置：\(key)"
         case .profileMissing: "没有找到要编译的配置。"
         case .storageUnavailable: "配置存储尚未准备完成。"
-        case .subscriptionResponseInvalid: "订阅服务器没有返回成功响应。"
-        case .subscriptionTooLarge: "订阅配置超过 10 MiB 或不是 UTF-8 文本。"
+        case .unexpectedNotModified: "首次下载订阅时服务器意外返回未修改。"
         }
     }
 }

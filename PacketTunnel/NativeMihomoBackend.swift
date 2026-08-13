@@ -63,6 +63,24 @@ final class NativeMihomoBackend: MihomoCoreBackend, @unchecked Sendable {
         try check(result, errorBuffer: errorBuffer)
     }
 
+    func reload(handle: UInt64, configDirectory: String, configPath: String) throws {
+        var errorBuffer = makeErrorBuffer()
+        let result = errorBuffer.withUnsafeMutableBufferPointer { errorPointer in
+            configDirectory.withCString { directoryPointer in
+                configPath.withCString { configPointer in
+                    mh_core_reload(
+                        handle,
+                        directoryPointer,
+                        configPointer,
+                        errorPointer.baseAddress,
+                        Int32(errorPointer.count)
+                    )
+                }
+            }
+        }
+        try check(result, errorBuffer: errorBuffer)
+    }
+
     func destroy(handle: UInt64) {
         var errorBuffer = makeErrorBuffer()
         errorBuffer.withUnsafeMutableBufferPointer { errorPointer in

@@ -160,6 +160,25 @@ final class PacketTunnelProvider: NEPacketTunnelProvider, @unchecked Sendable {
                 case .trimMemory:
                     try await lifecycle.trimMemory()
                     response = Data("{\"ok\":true}".utf8)
+                case .reload:
+                    guard let generation = request.generation else {
+                        throw PacketTunnelError.messageArgumentMissing("generation")
+                    }
+                    let loadedBundle = try loadCurrentRuntimeBundle()
+                    guard loadedBundle.manifest.generation == generation else {
+                        throw PacketTunnelError.generationMismatch(
+                            expected: generation,
+                            actual: loadedBundle.manifest.generation
+                        )
+                    }
+                    try await lifecycle.reload(
+                        configDirectory: loadedBundle.directoryURL.path,
+                        configPath: loadedBundle.directoryURL
+                            .appendingPathComponent("canonical.json")
+                            .path
+                    )
+                    memoryMonitor?.updateGeneration(generation)
+                    response = Data("{\"ok\":true}".utf8)
                 }
                 completion.call(response)
             } catch {

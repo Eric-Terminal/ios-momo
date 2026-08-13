@@ -86,6 +86,10 @@ public struct RuntimeBundleStore: Sendable {
 
         let generation = try String(contentsOf: pointerURL, encoding: .utf8)
             .trimmingCharacters(in: .whitespacesAndNewlines)
+        return try load(generation: generation)
+    }
+
+    public func load(generation: String) throws -> LoadedRuntimeBundle {
         try Self.validateGeneration(generation)
 
         let directoryURL = rootURL.appendingPathComponent(generation, isDirectory: true)
@@ -116,6 +120,14 @@ public struct RuntimeBundleStore: Sendable {
             }
         }
         return LoadedRuntimeBundle(directoryURL: directoryURL, manifest: manifest)
+    }
+
+    public func activate(generation: String) throws {
+        _ = try load(generation: generation)
+        let pointerURL = rootURL.appendingPathComponent(Self.currentPointerFilename)
+        try Data(generation.utf8).write(to: pointerURL, options: .atomic)
+        try Self.synchronizeFile(pointerURL)
+        try Self.synchronizeDirectory(rootURL)
     }
 
     public func prune(keepingNewest maximumCount: Int) throws {

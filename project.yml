@@ -42,6 +42,11 @@ targets:
       properties:
         AppGroupIdentifier: $(APP_GROUP_IDENTIFIER)
         PacketTunnelProviderBundleIdentifier: $(PACKET_TUNNEL_BUNDLE_IDENTIFIER)
+        NSCameraUsageDescription: 用于扫描配置或订阅二维码。
+        BGTaskSchedulerPermittedIdentifiers:
+          - $(APP_BUNDLE_IDENTIFIER).subscription-refresh
+        UIBackgroundModes:
+          - fetch
         CFBundleDisplayName: Clash Verge
         UILaunchScreen: {}
     entitlements:

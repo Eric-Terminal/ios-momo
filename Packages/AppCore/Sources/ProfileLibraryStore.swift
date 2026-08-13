@@ -16,6 +16,8 @@ public struct ConfigurationProfile: Codable, Equatable, Identifiable, Sendable {
     public var updatedAt: Date
     public var entityTag: String?
     public var lastModified: String?
+    public var lastRefreshedAt: Date?
+    public var refreshIntervalMinutes: Int?
 
     public init(
         id: UUID = UUID(),
@@ -25,7 +27,9 @@ public struct ConfigurationProfile: Codable, Equatable, Identifiable, Sendable {
         script: String = "",
         updatedAt: Date = Date(),
         entityTag: String? = nil,
-        lastModified: String? = nil
+        lastModified: String? = nil,
+        lastRefreshedAt: Date? = nil,
+        refreshIntervalMinutes: Int? = nil
     ) {
         self.id = id
         self.name = name
@@ -35,6 +39,30 @@ public struct ConfigurationProfile: Codable, Equatable, Identifiable, Sendable {
         self.updatedAt = updatedAt
         self.entityTag = entityTag
         self.lastModified = lastModified
+        self.lastRefreshedAt = lastRefreshedAt
+        self.refreshIntervalMinutes = refreshIntervalMinutes
+    }
+
+    public func needsRefresh(at date: Date = Date()) -> Bool {
+        guard sourceKind == .remote,
+              let refreshIntervalMinutes,
+              refreshIntervalMinutes > 0
+        else {
+            return false
+        }
+        guard let lastRefreshedAt else { return true }
+        return date.timeIntervalSince(lastRefreshedAt) >= Double(refreshIntervalMinutes * 60)
+    }
+
+    public var nextRefreshDate: Date? {
+        guard sourceKind == .remote,
+              let refreshIntervalMinutes,
+              refreshIntervalMinutes > 0
+        else {
+            return nil
+        }
+        return lastRefreshedAt?.addingTimeInterval(Double(refreshIntervalMinutes * 60))
+            ?? .distantPast
     }
 }
 

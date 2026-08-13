@@ -15,6 +15,7 @@ public protocol MihomoCoreBackend: Sendable {
         dataPath: MihomoCoreDataPath,
         mtu: UInt32
     ) throws
+    func reload(handle: UInt64, configDirectory: String, configPath: String) throws
     func stop(handle: UInt64) throws
     func destroy(handle: UInt64)
     func trimMemory(handle: UInt64) throws
@@ -140,6 +141,17 @@ public actor MihomoCoreLifecycle<Backend: MihomoCoreBackend> {
             state = .idle
             throw error
         }
+    }
+
+    public func reload(configDirectory: String, configPath: String) throws {
+        guard let handle, state == .running else {
+            throw MihomoCoreLifecycleError.invalidTransition(from: state, operation: "reload")
+        }
+        try backend.reload(
+            handle: handle,
+            configDirectory: configDirectory,
+            configPath: configPath
+        )
     }
 
     public func trimMemory() throws {

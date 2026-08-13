@@ -12,6 +12,7 @@
 		0D4B0348C858C7B2C516B2DC /* NativeMihomoBackend.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9DB2944FE00D1BEBFA6387AC /* NativeMihomoBackend.swift */; };
 		0EC488E7DE3AD66EBDA9B773 /* PacketTunnel.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = CC32C85E2D3E5B7DA453EB28 /* PacketTunnel.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		166549F38813CB4DB3E7AEDD /* AppCore in Frameworks */ = {isa = PBXBuildFile; productRef = 9FAD9139ED683E4B3FF9E390 /* AppCore */; };
+		24B23A6820E6848B1675A0F1 /* SubscriptionBackgroundRefreshCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A8E3FC5E9FA1FF93CCD5BF9 /* SubscriptionBackgroundRefreshCoordinator.swift */; };
 		2DE2D65AB24F42C55254F8A7 /* RulesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A13710AD027D7E4DCCD64A5 /* RulesView.swift */; };
 		391A5102D7E86802A50DC178 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70DA9350BDD6ED59D3AA0342 /* SettingsView.swift */; };
 		3F5ABBA7BB079D97C7A1BE9E /* MihomoKit in Frameworks */ = {isa = PBXBuildFile; productRef = 956FC09C409C15B9CCE2667A /* MihomoKit */; };
@@ -27,6 +28,7 @@
 		9DF5C35AC1D1F854EC2ECDB7 /* ConfigurationController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C829809FB8206A5974170DD /* ConfigurationController.swift */; };
 		A693782C1A71B02BA6A5490D /* TunnelCore in Frameworks */ = {isa = PBXBuildFile; productRef = 232E3A2EBFB075C02CFAF2B6 /* TunnelCore */; };
 		ABCC7F28FAF2377CA8472CB9 /* MihomoKit in Frameworks */ = {isa = PBXBuildFile; productRef = 87377E16469A6B4F7DD2C459 /* MihomoKit */; };
+		B0CEE3B54B76572EB0A9CD0F /* QRCodeScannerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00336C90CC563E671CA3B3F0 /* QRCodeScannerView.swift */; };
 		B96EDA19BB501A68BA70C9EC /* PacketTunnelProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC579A59403A23A8E2848582 /* PacketTunnelProvider.swift */; };
 		BA75397A1BF35194FAAADCAC /* ConfigurationView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD09C8D97B15E9D2CD725D0F /* ConfigurationView.swift */; };
 		BB6474C00AEC23509CDDA61A /* libresolv.tbd in Frameworks */ = {isa = PBXBuildFile; fileRef = ED0A108DA60408E2B856E85D /* libresolv.tbd */; };
@@ -59,6 +61,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		00336C90CC563E671CA3B3F0 /* QRCodeScannerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QRCodeScannerView.swift; sourceTree = "<group>"; };
 		04F2DC07FF36B59426874D27 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		2066B894920E5771517A2D43 /* OverviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OverviewView.swift; sourceTree = "<group>"; };
 		436D9A8213E17C31A95517BC /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
@@ -74,6 +77,7 @@
 		968BF638BDF6B562066EF555 /* ios-clash */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "ios-clash"; path = .; sourceTree = SOURCE_ROOT; };
 		996EF13E72EE7F2A2AA37D48 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
 		9A13710AD027D7E4DCCD64A5 /* RulesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RulesView.swift; sourceTree = "<group>"; };
+		9A8E3FC5E9FA1FF93CCD5BF9 /* SubscriptionBackgroundRefreshCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubscriptionBackgroundRefreshCoordinator.swift; sourceTree = "<group>"; };
 		9C829809FB8206A5974170DD /* ConfigurationController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConfigurationController.swift; sourceTree = "<group>"; };
 		9DB2944FE00D1BEBFA6387AC /* NativeMihomoBackend.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeMihomoBackend.swift; sourceTree = "<group>"; };
 		AC579A59403A23A8E2848582 /* PacketTunnelProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PacketTunnelProvider.swift; sourceTree = "<group>"; };
@@ -185,6 +189,7 @@
 				7A4E32203FB87A2151D20B4B /* LogsView.swift */,
 				2066B894920E5771517A2D43 /* OverviewView.swift */,
 				D907632312C7A06A23D81105 /* ProxyGroupsView.swift */,
+				00336C90CC563E671CA3B3F0 /* QRCodeScannerView.swift */,
 				9A13710AD027D7E4DCCD64A5 /* RulesView.swift */,
 				70DA9350BDD6ED59D3AA0342 /* SettingsView.swift */,
 			);
@@ -200,6 +205,7 @@
 				9C829809FB8206A5974170DD /* ConfigurationController.swift */,
 				46524324CD1567500C836E8C /* Info.plist */,
 				996EF13E72EE7F2A2AA37D48 /* RootView.swift */,
+				9A8E3FC5E9FA1FF93CCD5BF9 /* SubscriptionBackgroundRefreshCoordinator.swift */,
 				DCB1DC890D02C79A1B9DEC6E /* TunnelController.swift */,
 			);
 			path = App;
@@ -316,9 +322,11 @@
 				0602539FA831F2969A7183BC /* LogsView.swift in Sources */,
 				9B3AEF484E98C7B99769D0B6 /* OverviewView.swift in Sources */,
 				49766CB932C09FC61D8D8ACD /* ProxyGroupsView.swift in Sources */,
+				B0CEE3B54B76572EB0A9CD0F /* QRCodeScannerView.swift in Sources */,
 				466926E971B20E4E6A0C03B9 /* RootView.swift in Sources */,
 				2DE2D65AB24F42C55254F8A7 /* RulesView.swift in Sources */,
 				391A5102D7E86802A50DC178 /* SettingsView.swift in Sources */,
+				24B23A6820E6848B1675A0F1 /* SubscriptionBackgroundRefreshCoordinator.swift in Sources */,
 				99C4995B424B9D71D6B6DACF /* TunnelController.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

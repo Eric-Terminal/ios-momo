@@ -10,7 +10,8 @@ final class PacketTunnelMemoryMonitor: @unchecked Sendable {
 
     private let lifecycle: MihomoCoreLifecycle<NativeMihomoBackend>
     private let diagnosticURL: URL
-    private let generation: String
+    private let stateLock = NSLock()
+    private var generation: String
     private let stack: ProxyStack
     private let cancelTunnel: @Sendable (Error) -> Void
     private let queue = DispatchQueue(label: "com.ericterminal.iosclash.memory-monitor")
@@ -63,6 +64,12 @@ final class PacketTunnelMemoryMonitor: @unchecked Sendable {
         pressureSource = nil
     }
 
+    func updateGeneration(_ generation: String) {
+        stateLock.withLock {
+            self.generation = generation
+        }
+    }
+
     private func sample() async {
         guard let footprint = try? ProcessMemoryFootprint.current() else {
             return
@@ -86,11 +93,12 @@ final class PacketTunnelMemoryMonitor: @unchecked Sendable {
     }
 
     private func persistTerminationRecord(footprintBytes: UInt64) {
+        let currentGeneration = stateLock.withLock { generation }
         let record = MemoryTerminationRecord(
             occurredAt: Date(),
             footprintBytes: footprintBytes,
             hardLimitBytes: MemoryBudget.mobileDefault.hardLimitBytes,
-            generation: generation,
+            generation: currentGeneration,
             stack: stack
         )
         do {

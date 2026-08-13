@@ -10,9 +10,13 @@ func coreLifecycle() async throws {
 
     try await lifecycle.start(configuration: testConfiguration)
     #expect(await lifecycle.state == .running)
+    try await lifecycle.reload(
+        configDirectory: "/runtime/generation-2",
+        configPath: "/runtime/generation-2/canonical.json"
+    )
     try await lifecycle.stop()
     #expect(await lifecycle.state == .idle)
-    #expect(recorder.events == ["create:/runtime/generation-1/canonical.json", "start:7:system:42", "stop:7", "destroy:7"])
+    #expect(recorder.events == ["create:/runtime/generation-1/canonical.json", "start:7:system:42", "reload:7:/runtime/generation-2/canonical.json", "stop:7", "destroy:7"])
 }
 
 @Test("Core 启动失败也会销毁已创建句柄")
@@ -78,6 +82,10 @@ private struct RecordingBackend: MihomoCoreBackend {
 
     func stop(handle: UInt64) throws {
         recorder.append("stop:\(handle)")
+    }
+
+    func reload(handle: UInt64, configDirectory: String, configPath: String) throws {
+        recorder.append("reload:\(handle):\(configPath)")
     }
 
     func destroy(handle: UInt64) {

@@ -7,6 +7,7 @@ struct ConfigurationView: View {
     @State private var showsFileImporter = false
     @State private var showsTextImporter = false
     @State private var showsRemoteImporter = false
+    @State private var showsQRCodeScanner = false
 
     var body: some View {
         List {
@@ -27,7 +28,7 @@ struct ConfigurationView: View {
                                 .frame(width: 24)
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(profile.name)
-                                Text(profile.updatedAt, style: .relative)
+                                Text(profile.lastRefreshedAt ?? profile.updatedAt, style: .relative)
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                             }
@@ -86,6 +87,9 @@ struct ConfigurationView: View {
                     Button("添加订阅地址", systemImage: "link") {
                         showsRemoteImporter = true
                     }
+                    Button("扫描二维码", systemImage: "qrcode.viewfinder") {
+                        showsQRCodeScanner = true
+                    }
                 } label: {
                     Label("添加配置", systemImage: "plus")
                 }
@@ -107,6 +111,25 @@ struct ConfigurationView: View {
         }
         .sheet(isPresented: $showsRemoteImporter) {
             RemoteConfigurationImportView()
+        }
+        .sheet(isPresented: $showsQRCodeScanner) {
+            QRCodeScannerSheet { payload in
+                Task {
+                    if let url = URL(string: payload),
+                       ["http", "https"].contains(url.scheme?.lowercased())
+                    {
+                        await configurationController.importRemote(
+                            name: "",
+                            urlString: payload
+                        )
+                    } else {
+                        await configurationController.importText(
+                            name: "二维码配置",
+                            sourceYAML: payload
+                        )
+                    }
+                }
+            }
         }
     }
 
@@ -205,11 +228,13 @@ private struct ConfigurationEditorView: View {
     let profile: ConfigurationProfile
     @State private var mergeYAML: String
     @State private var script: String
+    @State private var refreshIntervalMinutes: Int
 
     init(profile: ConfigurationProfile) {
         self.profile = profile
         _mergeYAML = State(initialValue: profile.mergeYAML)
         _script = State(initialValue: profile.script)
+        _refreshIntervalMinutes = State(initialValue: profile.refreshIntervalMinutes ?? 0)
     }
 
     var body: some View {
@@ -228,6 +253,26 @@ private struct ConfigurationEditorView: View {
             } footer: {
                 Text("入口为 main(config, profileName)，返回值必须是配置对象。脚本只在主 App 进程运行。")
             }
+            if profile.sourceKind == .remote {
+                Section("订阅更新") {
+                    Picker("自动检查", selection: $refreshIntervalMinutes) {
+                        Text("关闭").tag(0)
+                        Text("每小时").tag(60)
+                        Text("每 6 小时").tag(360)
+                        Text("每天").tag(1_440)
+                    }
+                    if let refreshedAt = profile.lastRefreshedAt {
+                        LabeledContent("上次检查") {
+                            Text(refreshedAt, style: .relative)
+                        }
+                    }
+                    Button("立即更新") {
+                        Task {
+                            await configurationController.refresh(profile)
+                        }
+                    }
+                }
+            }
         }
         .navigationTitle(profile.name)
         .navigationBarTitleDisplayMode(.inline)
@@ -241,7 +286,10 @@ private struct ConfigurationEditorView: View {
                         await configurationController.updateEnhancements(
                             profileID: profile.id,
                             mergeYAML: updatedMerge,
-                            script: updatedScript
+                            script: updatedScript,
+                            refreshIntervalMinutes: refreshIntervalMinutes == 0
+                                ? nil
+                                : refreshIntervalMinutes
                         )
                     }
                 }

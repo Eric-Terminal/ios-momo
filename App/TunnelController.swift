@@ -183,6 +183,19 @@ final class TunnelController {
         }
     }
 
+    func reloadConfiguration(generation: String) async throws {
+        guard status == .connected else { return }
+        let response = try await send(
+            TunnelMessageRequest(command: .reload, generation: generation)
+        )
+        if let remoteError = try? JSONDecoder().decode(
+            TunnelMessageErrorResponse.self,
+            from: response
+        ) {
+            throw ProductConfigurationError.providerMessage(remoteError.error)
+        }
+    }
+
     private func isManagedTunnel(_ candidate: NETunnelProviderManager) -> Bool {
         guard
             let expectedIdentifier = Bundle.main.object(

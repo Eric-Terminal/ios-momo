@@ -9,6 +9,7 @@ public enum TunnelMessageCommand: String, Codable, Sendable {
     case selectProxy
     case closeConnection
     case trimMemory
+    case reload
 }
 
 public struct TunnelMessageRequest: Codable, Equatable, Sendable {
@@ -21,6 +22,7 @@ public struct TunnelMessageRequest: Codable, Equatable, Sendable {
     public let groupName: String?
     public let proxyName: String?
     public let connectionID: String?
+    public let generation: String?
 
     public init(
         version: Int = Self.currentVersion,
@@ -29,7 +31,8 @@ public struct TunnelMessageRequest: Codable, Equatable, Sendable {
         limit: Int32? = nil,
         groupName: String? = nil,
         proxyName: String? = nil,
-        connectionID: String? = nil
+        connectionID: String? = nil,
+        generation: String? = nil
     ) {
         self.version = version
         self.command = command
@@ -38,6 +41,7 @@ public struct TunnelMessageRequest: Codable, Equatable, Sendable {
         self.groupName = groupName
         self.proxyName = proxyName
         self.connectionID = connectionID
+        self.generation = generation
     }
 }
 

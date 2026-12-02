@@ -21,6 +21,9 @@
 - Go 日志环最多 1000 条，规则/连接/日志查询都分页；代理组快照每组最多 512 个节点。
 - PacketFlow 回退每批最多 32 包，socket 缓冲和单帧大小固定，没有按流量增长的共享队列。
 - 配置历史、运行 generation 和界面快照均有保留上限。
+- mihomo `v1.19.34` 的移动端构建启用 `no_easytier`。EasyTier 使用 Go 堆外 WASM 内存，Go 软限制无法覆盖这部分进程占用。
+
+`system` 保持低内存默认值。`mips` 是轻量纯 Go 用户态栈，内存开销预计显著低于 `gvisor`。`mixed` 和 `gvisor` 仍属于高内存风险选项。用扩展指标的 `stack` 字段标注采样，确保记录对应实际运行的栈。
 
 ## 自动化证据及其限制
 
@@ -28,4 +31,4 @@
 
 模拟器和 Device SDK 无签名构建也不能给出 jetsam 阈值。50 MiB 是本工程主动执行的硬上限，不是对所有 iOS 设备系统限制的声明。
 
-真机仍需分别记录 system/mixed/gVisor 的启动峰值、稳态、重载峰值、高并发 TCP/UDP、QUIC、Wi-Fi/蜂窝切换和长稳曲线。完成前应把任何内存结论描述为“代码预算已落实、真机基线待测”。
+升级后四种栈的真机基线待测。分别记录 `system`、`mips`、`mixed` 和 `gvisor` 的启动峰值、稳态、重载峰值、高并发 TCP/UDP、QUIC、Wi-Fi 与蜂窝切换以及长时间运行的 `phys_footprint` 曲线。

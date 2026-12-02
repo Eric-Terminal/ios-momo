@@ -19,10 +19,10 @@ Packet Tunnel Extension（50 MiB 设计硬上限）
   └─ MihomoCore 稳定 C ABI
                  │
                  ▼
-mihomo v1.19.29（Go）
+mihomo v1.19.34（Go）
   ├─ Clash 代理、代理组、规则和 DNS 语义
-  ├─ system / mixed / gVisor TUN 栈
-  └─ 连接、流量、规则、Provider 与日志快照
+  ├─ system / mips / mixed / gvisor TUN 栈
+  └─ 运行协议栈、连接、流量、规则、Provider 与日志快照
 ```
 
 主 App 和 Packet Tunnel Extension 是两个独立进程。YAML 对象图、JavaScriptCore 上下文和 Provider 下载数据只在主 App 存活，扩展不读取原始 YAML，也不在启动参数里复制大配置。
@@ -43,7 +43,7 @@ Swift 只持有整数 handle，不持有 Go 对象。创建、启动、重载、
 - 运行配置最大 16 MiB，采用流式 JSON 解码；已消费的原始配置区段会尽快释放。
 - `debug.SetMemoryLimit` 在实例创建时生效，默认 34 MiB。
 
-移动端差异以 `Core/patches/` 中三个可重放补丁维护，协议实现仍来自固定的官方 mihomo commit。
+移动端差异以 `Core/patches/` 中三个可重放补丁维护，协议实现来自官方 mihomo commit `0455d0d28c4526937380505153e65a843d8612e8`。构建标签记录在 `Core/VERSION`，其中 `no_easytier` 排除 EasyTier 的 WASM 实现。
 
 ## TUN 数据面
 
@@ -55,7 +55,9 @@ Swift 只持有整数 handle，不持有 Go 对象。创建、启动、重载、
 
 ## 栈与网络恢复
 
-`system` 是默认栈；`mixed` 和 `gvisor` 作为明确的高级选项保留。用户的选择会进入版本化启动请求，不会被静默改写。mixed/gVisor 常驻内存更高，使用者需要承担触及扩展预算的风险。
+`system` 是默认栈。`mips` 由纯 Go 的 `mipstack` 实现，不依赖内核回环路由。`mixed` 和 `gvisor` 在高并发或复杂配置下有更高的内存风险，四种栈的升级后真机基线待测。
+
+用户选择的栈通过版本化启动请求传入 C ABI。Core 在 TUN 启动成功后把实际运行的栈写入指标快照，App 通过扩展控制消息读取。热重载沿用已启动的 TUN 协议栈，切换协议栈需要重新连接。
 
 扩展监听 `NWPathMonitor`。网络不可用时进入 reasserting；同一路径恢复时请求 Core 重连，接口发生变化时执行受控重载。启动、停止和重载都通过单一生命周期入口收敛，避免多个 Core 并存。
 

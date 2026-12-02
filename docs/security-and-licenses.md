@@ -14,9 +14,11 @@
 
 ## 许可证现状
 
-当前固定的 mihomo `v1.19.29` 仓库根许可证是 GNU GPL v3。GNU 的 GPL FAQ 区分了私下修改和向外分发；本项目公开源代码时保留许可证、补丁与固定来源，任何二进制分发仍须满足对应源码和许可证告知等义务。参见 [GNU GPL FAQ](https://www.gnu.org/licenses/gpl-faq.html) 与固定 tag 的 [LICENSE](https://github.com/MetaCubeX/mihomo/blob/v1.19.29/LICENSE)。
+当前固定的 mihomo `v1.19.34`（`0455d0d28c4526937380505153e65a843d8612e8`）仓库根许可证是 GNU GPL v3。本项目公开源代码时保留许可证、补丁与固定来源，二进制分发须满足对应源码和许可证告知等义务。参见 [GNU GPL FAQ](https://www.gnu.org/licenses/gpl-faq.html) 与固定 tag 的 [LICENSE](https://github.com/MetaCubeX/mihomo/blob/v1.19.34/LICENSE)。
 
 本工程把 mihomo 静态链接进 iOS XCFramework。Apple 平台分发条款、签名/DRM 与 GPLv3 的组合影响需要独立法律审查；公开源码不自动意味着可以把同一组合提交 App Store。
+
+本次升级引入了 `mips` 协议栈使用的 `mipstack`。许可证归档应按移动端实际链接的依赖重新核对，包括 `mipstack`，并确认 `no_easytier` 已排除 EasyTier 的 WASM 实现。
 
 Yams 6.2.2 和其使用的 libYAML 采用 MIT 许可证。精确版本与第三方许可证副本由 `Core/scripts/archive-licenses.sh` 生成到已忽略的 `Artifacts/ThirdPartyLicenses/`。
 

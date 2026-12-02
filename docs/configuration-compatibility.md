@@ -22,7 +22,8 @@ Tunnel Extension 只读取规范化 JSON 和本地 Provider 文件，不重新�
 - `select` 代理组与节点顺序。
 - Rule 模式和规则顺序。
 - IPv6、fake-ip DNS、Sniffer 与 TUN system 栈。
-- 相同规范化 JSON 被 Go Core 的真实 mihomo `config.UnmarshalRawConfig` 接受。
+- 相同规范化 JSON 由 Go Core 解码后交给 mihomo `config.ParseRawConfig`。
+- 独立测试用例覆盖 `tun.stack: mips` 在规范化 JSON 中的保留及 Go 侧解析。
 
 这是一组代表性语料，不等同于 mihomo 全字段兼容承诺。新增或升级协议字段时，应先补人工 YAML/JSON 语料，再升级固定 core。
 
@@ -40,5 +41,7 @@ Tunnel Extension 只读取规范化 JSON 和本地 Provider 文件，不重新�
 - `tun.route-address-set` 与 `tun.route-exclude-address-set` 暂不映射到 `NEPacketTunnelNetworkSettings`，会明确拒绝；应使用 CIDR 地址数组。
 - JavaScript 兼容的是 Clash Verge 风格的 `main(config, profileName)` 与有限 `console`，不是 Node.js 环境，没有文件系统、网络、模块加载器或浏览器 DOM。
 - 脚本超时使用 JavaScriptCore 的 `JSContextGroupSetExecutionTimeLimit` SPI。它只存在于主 App，但仍是非公开接口；面向 App Store 分发前必须替换或通过正式审核评估。
-- `system` 是低内存默认栈；`mixed` 与 `gvisor` 依赖带 `with_gvisor` 的 core 构建，不能保证在复杂配置下低于 50 MiB。
+- mihomo `v1.19.34` 支持 `system`、`mips`、`mixed` 和 `gvisor`。App 默认选择低内存的 `system`，启动请求决定扩展实际使用的栈，热重载沿用当前栈。
+- `mips` 使用纯 Go 的 `mipstack`。`mixed` 和 `gvisor` 依赖 `with_gvisor`，复杂配置可能触及 50 MiB。四种栈升级后的真机兼容性待测。
+- 移动端构建启用 `no_easytier`，EasyTier 代理出站不可用。完整标签见 [上游同步](upstream-sync.md)。
 - 自动化测试不覆盖真实代理服务器互通、运营商网络、QUIC 长稳或所有 mihomo 配置字段。

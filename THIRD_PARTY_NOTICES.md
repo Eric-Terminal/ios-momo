@@ -5,10 +5,10 @@
 ## mihomo
 
 - 来源：<https://github.com/MetaCubeX/mihomo>
-- 固定版本：`v1.19.29`
-- 固定 commit：`e26714a181ac0e2fa803453c0a8e9a9ce94e31cb`
+- 固定版本：`v1.19.34`
+- 固定 commit：`0455d0d28c4526937380505153e65a843d8612e8`
 - 许可证：GNU General Public License v3.0
-- 原文：<https://github.com/MetaCubeX/mihomo/blob/v1.19.29/LICENSE>
+- 原文：<https://github.com/MetaCubeX/mihomo/blob/v1.19.34/LICENSE>
 
 本地构建会重放 `Core/patches/` 中的移动端修改，并把 core 静态打入 XCFramework。源码发布遵守 GPL-3.0；二进制分发还需要独立审查 Apple 平台条款与完整的许可证履行方式。
 

@@ -3,9 +3,43 @@ import RuntimeCore
 import SwiftUI
 
 struct OverviewView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(TunnelController.self) private var tunnelController
     @Environment(ConfigurationController.self) private var configurationController
     @AppStorage("proxy-stack") private var selectedStack = ProxyStack.system.rawValue
+    @State private var isRestarting = false
+
+    private struct StackOverviewState: Equatable {
+        let primaryTitle: String
+        let pendingTargetTitle: String?
+    }
+
+    private var preferredStack: ProxyStack {
+        ProxyStack(rawValue: selectedStack) ?? .system
+    }
+
+    private var stackOverviewState: StackOverviewState {
+        // 保持字段标题恒定，未连接时展示所选协议栈，连接后若所选栈变更则温和提示待重连目标。
+        let preferred = preferredStack
+        guard let runningStack = tunnelController.runningStack else {
+            return StackOverviewState(
+                primaryTitle: preferred.displayName,
+                pendingTargetTitle: nil
+            )
+        }
+        let runningTitle = ProxyStack(rawValue: runningStack)?.displayName ?? runningStack
+        let pendingTitle = runningStack == preferred.rawValue ? nil : preferred.displayName
+        return StackOverviewState(
+            primaryTitle: runningTitle,
+            pendingTargetTitle: pendingTitle
+        )
+    }
+
+    private var stateTransitionAnimation: Animation {
+        reduceMotion
+            ? .easeOut(duration: 0.18)
+            : .spring(duration: 0.32, bounce: 0.0)
+    }
 
     var body: some View {
         List {
@@ -26,37 +60,40 @@ struct OverviewView: View {
                 }
                 .padding(.vertical, 8)
 
-                if tunnelController.status == .connected {
+                if isRestarting {
+                    HStack(spacing: 10) {
+                        ProgressView()
+                            .controlSize(.small)
+                        Text("正在重新连接…")
+                            .foregroundStyle(.secondary)
+                    }
+                } else if tunnelController.status == .connected {
                     Button("断开连接", role: .destructive) {
                         tunnelController.disconnect()
                     }
-                    if let generation = configurationController.activeGeneration,
-                       let stack = ProxyStack(rawValue: selectedStack)
-                    {
+                    if let generation = configurationController.activeGeneration {
                         Button("重新连接") {
+                            let stack = preferredStack
                             Task {
-                                await tunnelController.restart(
-                                    generation: generation,
-                                    stack: stack
-                                )
+                                await restartTunnel(generation: generation, stack: stack)
                             }
                         }
+                        .disabled(configurationController.isBusy)
                     }
                 } else if tunnelController.status == .unavailable {
                     Button("安装 VPN 配置") {
+                        let stack = preferredStack
                         Task {
-                            await tunnelController.installConfiguration(
-                                stack: ProxyStack(rawValue: selectedStack) ?? .system
-                            )
+                            await tunnelController.installConfiguration(stack: stack)
                         }
                     }
                 } else if tunnelController.status == .disconnected,
-                          let generation = configurationController.activeGeneration,
-                          let stack = ProxyStack(rawValue: selectedStack)
+                          let generation = configurationController.activeGeneration
                 {
                     Button("连接") {
-                        tunnelController.connect(generation: generation, stack: stack)
+                        tunnelController.connect(generation: generation, stack: preferredStack)
                     }
+                    .disabled(configurationController.isBusy)
                 }
             }
 
@@ -73,10 +110,20 @@ struct OverviewView: View {
                     "当前配置",
                     value: configurationController.selectedProfile?.name ?? "尚未加载"
                 )
-                LabeledContent(
-                    "代理栈",
-                    value: ProxyStack(rawValue: selectedStack)?.displayName ?? "System"
-                )
+                LabeledContent("协议栈") {
+                    if let pendingTargetTitle = stackOverviewState.pendingTargetTitle {
+                        VStack(alignment: .trailing, spacing: 2) {
+                            Text(stackOverviewState.primaryTitle)
+                                .foregroundStyle(.secondary)
+                            Text("重连后切换至 \(pendingTargetTitle)")
+                                .font(.caption)
+                                .foregroundStyle(.tint)
+                        }
+                    } else {
+                        Text(stackOverviewState.primaryTitle)
+                            .foregroundStyle(.secondary)
+                    }
+                }
                 Picker(
                     "代理模式",
                     selection: Binding(
@@ -131,6 +178,8 @@ struct OverviewView: View {
                 }
             }
         }
+        .animation(stateTransitionAnimation, value: stackOverviewState)
+        .animation(stateTransitionAnimation, value: isRestarting)
         .navigationTitle("Clash Verge")
         .refreshable {
             await tunnelController.reload()
@@ -141,6 +190,22 @@ struct OverviewView: View {
                 await tunnelController.refreshMetrics()
                 try? await Task.sleep(for: .seconds(2))
             }
+        }
+    }
+
+    private func restartTunnel(generation: String, stack: ProxyStack) async {
+        guard !isRestarting else { return }
+        isRestarting = true
+        defer { isRestarting = false }
+
+        await tunnelController.restart(generation: generation, stack: stack)
+        while !Task.isCancelled,
+              tunnelController.status == .connecting || tunnelController.status == .disconnecting
+        {
+            try? await Task.sleep(for: .milliseconds(150))
+        }
+        if tunnelController.status == .connected {
+            await tunnelController.refreshMetrics()
         }
     }
 

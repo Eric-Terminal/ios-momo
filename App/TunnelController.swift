@@ -36,6 +36,10 @@ final class TunnelController {
     private(set) var status = Status.loading
     private(set) var lastError: String?
     private(set) var metrics: MihomoMetrics?
+    var runningStack: String? {
+        status == .connected ? metrics?.stack : nil
+    }
+
     private(set) var proxyGroups: [MihomoProxyGroup] = []
     private(set) var connections = MihomoConnectionsSnapshot(
         uploadTotal: 0,
@@ -191,10 +195,13 @@ final class TunnelController {
 
     func refreshMetrics() async {
         await performControlRequest {
-            metrics = try await decodeResponse(
+            let snapshot = try await decodeResponse(
                 TunnelMessageRequest(command: .metrics),
                 as: MihomoMetrics.self
             )
+            if status == .connected, !Task.isCancelled {
+                metrics = snapshot
+            }
         }
     }
 
@@ -429,6 +436,7 @@ final class TunnelController {
     private func updateStatus() {
         guard let manager else {
             status = .unavailable
+            metrics = nil
             return
         }
         let previousStatus = status
@@ -441,6 +449,9 @@ final class TunnelController {
         case .reasserting: status = .reasserting
         case .disconnecting: status = .disconnecting
         @unknown default: status = .invalid
+        }
+        if status != .connected {
+            metrics = nil
         }
         if connectionStatus != .connecting {
             connectionWatchdog?.cancel()

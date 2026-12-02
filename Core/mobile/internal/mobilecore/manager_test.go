@@ -31,6 +31,13 @@ func TestCreateSnapshotAndDestroy(t *testing.T) {
 	if snapshot.State != StateCreated || snapshot.Handle != handle {
 		t.Fatalf("快照状态不正确：%+v", snapshot)
 	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(snapshotData, &fields); err != nil {
+		t.Fatalf("解析快照字段：%v", err)
+	}
+	if _, exists := fields["stack"]; exists {
+		t.Fatal("尚未启动的 Core 快照不应包含运行协议栈")
+	}
 	if err := manager.Destroy(handle); err != nil {
 		t.Fatalf("销毁 Core：%v", err)
 	}
@@ -73,6 +80,51 @@ func TestCanonicalJSONKeepsClashRules(t *testing.T) {
 	}
 	if len(parsedConfig.Rules) != 1 {
 		t.Fatalf("期望保留一条 Clash 规则，实际为 %d", len(parsedConfig.Rules))
+	}
+}
+
+func TestMapStack(t *testing.T) {
+	for _, testCase := range []struct {
+		name  string
+		value int32
+		stack Stack
+		want  C.TUNStack
+	}{
+		{name: "系统栈", value: 0, stack: StackSystem, want: C.TunSystem},
+		{name: "混合栈", value: 1, stack: StackMixed, want: C.TunMixed},
+		{name: "gVisor 栈", value: 2, stack: StackGVisor, want: C.TunGvisor},
+		{name: "MIPS 栈", value: 3, stack: StackMIPS, want: C.TunMips},
+	} {
+		t.Run(testCase.name, func(t *testing.T) {
+			if int32(testCase.stack) != testCase.value {
+				t.Fatalf("协议栈 ABI 值为 %d，期望 %d", testCase.stack, testCase.value)
+			}
+			stack, err := mapStack(testCase.stack)
+			if err != nil || stack != testCase.want {
+				t.Fatalf("映射结果为 %v，期望 %v，错误为 %v", stack, testCase.want, err)
+			}
+		})
+	}
+
+	for _, invalid := range []Stack{-1, 4} {
+		if _, err := mapStack(invalid); !errors.Is(err, ErrInvalidArgument) {
+			t.Fatalf("期望拒绝未知协议栈 %d，实际错误为 %v", invalid, err)
+		}
+	}
+}
+
+func TestCanonicalJSONDecodesMIPSStack(t *testing.T) {
+	configPath := filepath.Join(t.TempDir(), "canonical.json")
+	data := []byte(`{"rules":["MATCH,DIRECT"],"tun":{"stack":"mips"}}`)
+	if err := os.WriteFile(configPath, data, 0o600); err != nil {
+		t.Fatalf("写入 MIPS 测试配置：%v", err)
+	}
+	_, tunConfig, err := loadCanonicalConfig(configPath)
+	if err != nil {
+		t.Fatalf("解析规范化 JSON：%v", err)
+	}
+	if tunConfig.Stack != C.TunMips {
+		t.Fatalf("TUN 协议栈为 %v，期望 %v", tunConfig.Stack, C.TunMips)
 	}
 }
 

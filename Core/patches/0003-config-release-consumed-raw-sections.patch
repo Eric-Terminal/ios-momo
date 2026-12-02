@@ -9,9 +9,10 @@ the Go soft memory limit can reclaim them during the rest of startup.
  1 file changed, 12 insertions(+)
 
 diff --git a/config/config.go b/config/config.go
+index 809f819..7ad5a37 100644
 --- a/config/config.go
 +++ b/config/config.go
-@@ -669,12 +669,16 @@ func ParseRawConfig(rawCfg *RawConfig) (*Config, error) {
+@@ -681,12 +681,16 @@ func ParseRawConfig(rawCfg *RawConfig) (*Config, error) {
  	}
  	config.Proxies = proxies
  	config.Providers = providers
@@ -28,7 +29,7 @@ diff --git a/config/config.go b/config/config.go
  
  	log.Infoln("Geodata Loader mode: %s", geodata.LoaderName())
  	log.Infoln("Geosite Matcher implementation: %s", geodata.SiteMatcherName())
-@@ -683,6 +687,7 @@ func ParseRawConfig(rawCfg *RawConfig) (*Config, error) {
+@@ -695,24 +699,28 @@ func ParseRawConfig(rawCfg *RawConfig) (*Config, error) {
  		return nil, err
  	}
  	config.RuleProviders = ruleProviders
@@ -36,7 +37,6 @@ diff --git a/config/config.go b/config/config.go
  
  	subRules, err := parseSubRules(rawCfg, proxies, ruleProviders)
  	if err != nil {
-@@ -690,18 +695,21 @@ func ParseRawConfig(rawCfg *RawConfig) (*Config, error) {
  		return nil, err
  	}
  	config.SubRules = subRules
@@ -58,7 +58,7 @@ diff --git a/config/config.go b/config/config.go
  
  	parseIPV6(rawCfg) // must before DNS and Tun
  
-@@ -710,6 +718,7 @@ func ParseRawConfig(rawCfg *RawConfig) (*Config, error) {
+@@ -721,6 +729,7 @@ func ParseRawConfig(rawCfg *RawConfig) (*Config, error) {
  		return nil, err
  	}
  	config.DNS = dnsCfg
@@ -66,7 +66,7 @@ diff --git a/config/config.go b/config/config.go
  
  	err = parseTun(rawCfg.Tun, dnsCfg, config.General)
  	if err != nil {
-@@ -722,8 +731,10 @@ func ParseRawConfig(rawCfg *RawConfig) (*Config, error) {
+@@ -733,8 +742,10 @@ func ParseRawConfig(rawCfg *RawConfig) (*Config, error) {
  	}
  
  	config.Users = parseAuthentication(rawCfg.Authentication)
@@ -77,7 +77,7 @@ diff --git a/config/config.go b/config/config.go
  	// verify tunnels
  	for _, t := range config.Tunnels {
  		if len(t.Proxy) > 0 {
-@@ -737,6 +748,7 @@ func ParseRawConfig(rawCfg *RawConfig) (*Config, error) {
+@@ -748,6 +759,7 @@ func ParseRawConfig(rawCfg *RawConfig) (*Config, error) {
  	if err != nil {
  		return nil, err
  	}

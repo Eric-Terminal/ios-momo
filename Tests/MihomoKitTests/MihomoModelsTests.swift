@@ -2,6 +2,26 @@ import Foundation
 import MihomoKit
 import Testing
 
+@Test("指标 JSON 可读取运行协议栈并兼容缺少该字段的快照")
+func decodeMetricsStack() throws {
+    let data = Data("""
+    {
+      "state":"running","stack":"mips","mihomoVersion":"v1.19.34","goVersion":"go1.26.5",
+      "memoryLimitBytes":35651584,"heapAllocBytes":0,"heapSysBytes":0,"stackInUseBytes":0,
+      "rssBytes":0,"nextGCBytes":0,"numGC":0,"goroutines":0,"activeConnections":0,
+      "uploadTotal":0,"downloadTotal":0,"mode":"rule"
+    }
+    """.utf8)
+    let decoder = JSONDecoder()
+    let snapshot = try decoder.decode(MihomoMetrics.self, from: data)
+    #expect(snapshot.stack == "mips")
+    var fields = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+    fields.removeValue(forKey: "stack")
+    let legacyData = try JSONSerialization.data(withJSONObject: fields)
+    let legacySnapshot = try decoder.decode(MihomoMetrics.self, from: legacyData)
+    #expect(legacySnapshot.stack == nil)
+}
+
 @Test("Go 代理组 JSON 可被 Swift 模型严格解码")
 func decodeProxyGroups() throws {
     let data = Data("""

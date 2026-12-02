@@ -63,7 +63,7 @@ index 0000000..2040bef
 +// Windows 的 TUN 实现不接受外部 POSIX fd；保留空实现只为维持跨平台编译。
 +func closeOwnedFileDescriptor(fileDescriptor int) {}
 diff --git a/listener/sing_tun/server.go b/listener/sing_tun/server.go
-index 3e5ef59..e9fbb4d 100644
+index 5415b25..6d91577 100644
 --- a/listener/sing_tun/server.go
 +++ b/listener/sing_tun/server.go
 @@ -134,6 +134,13 @@ func checkTunName(tunName string) (ok bool) {
@@ -80,7 +80,7 @@ index 3e5ef59..e9fbb4d 100644
  	if len(additions) == 0 {
  		additions = []inbound.Addition{
  			inbound.WithInName("DEFAULT-TUN"),
-@@ -499,6 +506,8 @@ func New(options LC.Tun, tunnel C.Tunnel, additions ...inbound.Addition) (l *Lis
+@@ -508,6 +515,8 @@ func New(options LC.Tun, tunnel C.Tunnel, additions ...inbound.Addition) (l *Lis
  		EnforceBindInterface:   EnforceBindInterface,
  	}
  	l.tunIf = tunIf

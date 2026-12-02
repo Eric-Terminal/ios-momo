@@ -1,4 +1,4 @@
-MIHOMO_TAG=v1.19.29
-MIHOMO_COMMIT=e26714a181ac0e2fa803453c0a8e9a9ce94e31cb
+MIHOMO_TAG=v1.19.34
+MIHOMO_COMMIT=0455d0d28c4526937380505153e65a843d8612e8
 GO_VERSION=1.26.5
-BUILD_TAGS=with_low_memory,with_gvisor,no_tailscale,no_fake_tcp
+BUILD_TAGS=with_low_memory,with_gvisor,no_tailscale,no_fake_tcp,no_easytier

@@ -52,6 +52,7 @@ const (
 	StackSystem Stack = iota
 	StackMixed
 	StackGVisor
+	StackMIPS
 )
 
 type TunnelMode int32
@@ -85,6 +86,7 @@ const (
 type Snapshot struct {
 	Handle            uint64 `json:"handle"`
 	State             State  `json:"state"`
+	Stack             string `json:"stack,omitempty"`
 	MihomoVersion     string `json:"mihomoVersion"`
 	GoVersion         string `json:"goVersion"`
 	MemoryLimitBytes  int64  `json:"memoryLimitBytes"`
@@ -104,6 +106,7 @@ type Snapshot struct {
 type instance struct {
 	handle              uint64
 	state               State
+	runningStack        string
 	parsedConfig        *config.Config
 	tunConfig           LC.Tun
 	tunListener         *singtun.Listener
@@ -313,6 +316,7 @@ func (m *Manager) Start(
 		return fmt.Errorf("启动 TUN：%w", err)
 	}
 	current.tunListener = tunListener
+	current.runningStack = strings.ToLower(tunStack.String())
 	current.state = StateRunning
 	debug.FreeOSMemory()
 	return nil
@@ -419,6 +423,7 @@ func (m *Manager) Stop(handle uint64) error {
 		executor.Shutdown()
 	}
 	current.parsedConfig = nil
+	current.runningStack = ""
 	current.state = StateStopped
 	debug.FreeOSMemory()
 	return closeError
@@ -436,6 +441,7 @@ func (m *Manager) Destroy(handle uint64) error {
 		_ = current.tunListener.Close()
 		current.tunListener = nil
 	}
+	current.runningStack = ""
 	closeAllConnections()
 	if current.configApplied && current.state != StateStopped {
 		executor.Shutdown()
@@ -680,6 +686,7 @@ func (m *Manager) snapshotLocked(current *instance) ([]byte, error) {
 	return json.Marshal(Snapshot{
 		Handle:            current.handle,
 		State:             current.state,
+		Stack:             current.runningStack,
 		MihomoVersion:     C.Version,
 		GoVersion:         runtime.Version(),
 		MemoryLimitBytes:  current.memoryLimitBytes,
@@ -1045,6 +1052,8 @@ func mapStack(stack Stack) (C.TUNStack, error) {
 		return C.TunMixed, nil
 	case StackGVisor:
 		return C.TunGvisor, nil
+	case StackMIPS:
+		return C.TunMips, nil
 	default:
 		return C.TunSystem, fmt.Errorf("%w：未知 TUN 栈 %d", ErrInvalidArgument, stack)
 	}

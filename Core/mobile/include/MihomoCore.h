@@ -25,6 +25,7 @@ typedef enum MHCoreStack {
     MHCoreStackSystem = 0,
     MHCoreStackMixed = 1,
     MHCoreStackGVisor = 2,
+    MHCoreStackMIPS = 3,
 } MHCoreStack;
 
 typedef enum MHCoreDataPath {

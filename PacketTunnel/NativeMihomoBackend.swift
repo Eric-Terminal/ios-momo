@@ -326,6 +326,7 @@ final class NativeMihomoBackend: MihomoCoreBackend, @unchecked Sendable {
     private func nativeStack(_ stack: ProxyStack) -> MHCoreStack {
         switch stack {
         case .system: MHCoreStackSystem
+        case .mips: MHCoreStackMIPS
         case .mixed: MHCoreStackMixed
         case .gvisor: MHCoreStackGVisor
         }

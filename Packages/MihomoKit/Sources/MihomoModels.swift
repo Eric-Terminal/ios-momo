@@ -2,6 +2,7 @@ import Foundation
 
 public struct MihomoMetrics: Codable, Equatable, Sendable {
     public let state: String
+    public let stack: String?
     public let mihomoVersion: String
     public let goVersion: String
     public let memoryLimitBytes: Int64

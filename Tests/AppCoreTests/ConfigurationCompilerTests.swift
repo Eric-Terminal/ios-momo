@@ -62,6 +62,19 @@ func mergeReplacesSequence() throws {
     #expect(object["rules"] as? [String] == ["C"])
 }
 
+@Test("规范化 JSON 保留配置中的 MIPS 协议栈")
+func preserveMIPSTunnelStack() throws {
+    let result = try ConfigurationCompiler().compile(
+        sourceYAML: "tun: {stack: mips}",
+        profileName: "测试配置"
+    )
+    let root = try #require(
+        JSONSerialization.jsonObject(with: result.canonicalJSON) as? [String: Any]
+    )
+    let tun = try #require(root["tun"] as? [String: Any])
+    #expect(tun["stack"] as? String == "mips")
+}
+
 @Test("配置根数组会在进入 Core 前被拒绝")
 func rejectSequenceRoot() {
     #expect(throws: ConfigurationCompilerError.rootMustBeMapping) {

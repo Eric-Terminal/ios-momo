@@ -24,7 +24,7 @@ if [ "$actual_go_version" != "$GO_VERSION" ]; then
 fi
 
 derived_root=$(mktemp -d)
-trap 'rm -r "$derived_root"' EXIT HUP INT TERM
+trap 'chmod -R u+w "$derived_root" 2>/dev/null || true; rm -rf "$derived_root"' EXIT HUP INT TERM
 
 echo "准备固定的 mihomo 上游。"
 "$project_dir/Core/scripts/prepare-upstream.sh"

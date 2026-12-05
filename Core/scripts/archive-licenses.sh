@@ -16,7 +16,8 @@ trap 'rm -f "$module_list"' EXIT HUP INT TERM
 
 mkdir -p "$artifact_root"
 if [ -d "$output" ]; then
-    rm -r "$output"
+    chmod -R u+w "$output"
+    rm -rf "$output"
 fi
 mkdir -p "$output/mihomo" "$output/Yams" "$output/GoModules"
 
